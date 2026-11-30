@@ -998,7 +998,6 @@ pub mod icon {
     pub const USERS: char = '\u{e1a4}';
     pub const COPY: char = '\u{e09e}';
     pub const LINK: char = '\u{e102}';
-    pub const CROWN: char = '\u{e1d6}';
     pub const HEADPHONES: char = '\u{e0f1}';
     pub const DOWNLOAD: char = '\u{e0b2}';
     pub const FOLDER_OPEN: char = '\u{e247}';

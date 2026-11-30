@@ -124,6 +124,9 @@ pub struct ChatMsg {
     pub by: String,
     pub text: String,
     pub bot: bool,
+    /// When it was said (Unix ms, the server's clock).
+    #[serde(default)]
+    pub at: u64,
     #[serde(default)]
     pub reactions: HashMap<String, Reaction>,
 }
@@ -185,6 +188,8 @@ pub enum Event {
 
 enum Out {
     Text(String),
+    /// A new name: said to the room, and kept for reconnecting.
+    Rename(String),
     Leave,
 }
 
@@ -203,7 +208,7 @@ impl Jam {
         let conn = Jam { code: "ABC234".into(), out, events };
         let read = move || {
             std::iter::from_fn(|| commands.try_recv().ok())
-                .map(|m| match m { Out::Text(t) => serde_json::from_str(&t).unwrap(), Out::Leave => serde_json::json!({ "t": "bye" }) })
+                .map(|m| match m { Out::Text(t) => serde_json::from_str(&t).unwrap(), Out::Rename(n) => serde_json::json!({ "t": "rename", "name": n }), Out::Leave => serde_json::json!({ "t": "bye" }) })
                 .collect()
         };
         (conn, read)
@@ -261,6 +266,11 @@ impl Jam {
     /// React to a chat message with an emoji (again: take it back).
     pub fn react(&self, id: &str, emoji: &str) {
         self.send(serde_json::json!({ "t": "react", "id": id, "emoji": emoji }));
+    }
+
+    /// Go by another name in the room (everyone sees it change), now and after reconnecting.
+    pub fn rename(&self, name: &str) {
+        let _ = self.out.send(Out::Rename(name.to_owned()));
     }
 
     /// Guest: the room's song played to its end here (`pos` ms in). The room moves on when no browser
@@ -478,6 +488,13 @@ impl Conn {
                 msg = out.recv() => match msg {
                     Some(Out::Text(t)) => {
                         if let Err(e) = tx.send(Message::text(t)).await {
+                            return End::Dropped(e.to_string());
+                        }
+                    }
+                    Some(Out::Rename(n)) => {
+                        let msg = serde_json::json!({ "t": "rename", "name": n }).to_string();
+                        self.name = n;
+                        if let Err(e) = tx.send(Message::text(msg)).await {
                             return End::Dropped(e.to_string());
                         }
                     }

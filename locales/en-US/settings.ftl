@@ -137,7 +137,7 @@ settings-centre = Centre
 ## Equalizer
 
 settings-equalizer = Equalizer
-settings-equalizer-desc = Shape the sound from deep bass to treble. Only what you hear changes: not downloads, or what others in a jam hear.
+settings-equalizer-desc = Shape the sound from deep bass to treble. Only what you hear changes: not downloads, or what others in a room hear.
 settings-preset = Preset
 settings-custom = Custom
 settings-equalizer-preset = Equalizer preset
@@ -168,7 +168,7 @@ settings-keep-pitch-desc = Faster or slower without sounding higher or lower. Of
 settings-speed-pitch = Speed and pitch
 settings-transpose = Transpose
 settings-transpose-desc = Higher or lower by semitones, at the same speed. 12 is an octave.
-settings-playback-speed-jam-note = Back to normal while you're in a jam, so everyone hears the same song.
+settings-playback-speed-jam-note = In a room the room's speed applies, so everyone hears the same song.
 
 ## Music videos
 

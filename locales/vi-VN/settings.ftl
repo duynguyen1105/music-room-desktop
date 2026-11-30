@@ -131,7 +131,7 @@ settings-playback-speed-desc = Phát bài hát nhanh hơn hoặc chậm hơn, c�
 settings-speed = Tốc độ
 settings-keep-pitch = Giữ cao độ
 settings-keep-pitch-desc = Nhanh hơn hoặc chậm hơn mà không cao giọng hay trầm hơn. Tắt thì cao độ đổi theo tốc độ, như đĩa than.
-settings-playback-speed-jam-note = Trở lại bình thường khi bạn đang gặp khó khăn, nên mọi người đều nghe cùng một bài hát.
+settings-playback-speed-jam-note = Trong phòng, tốc độ theo phòng, để mọi người nghe cùng một bài.
 
 ## Music videos
 

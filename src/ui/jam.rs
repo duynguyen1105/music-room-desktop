@@ -6,10 +6,10 @@ use std::hash::{Hash, Hasher};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use egui::{Align2, RichText, Sense, Ui, pos2, vec2};
+use egui::{Align2, Color32, Pos2, Rect, RichText, Sense, Ui, Vec2, pos2, vec2};
 
-use super::pages::{divider, page_title, section_label, setting_row, settings_card, toggle};
-use super::widgets::{icon_at, pill};
+use super::pages::{divider, page_title, section_label, setting_row, settings_card};
+use super::widgets::{icon_at, menu_action, menu_body, menu_choice, menu_divider, menu_popup, more_button, pill, text_at};
 use super::{Action, App, Page};
 use crate::audio::AudioCmd;
 use crate::jam::{ChatMsg, Cmd, Event, Jam, Member, RoomState, Tick};
@@ -67,6 +67,15 @@ pub struct Session {
     chat_input: String,
     /// No beep for others' messages, no voice for an @mention (kept between rooms).
     chat_muted: bool,
+    /// Others' messages since the room's page was last on screen (the sidebar shows them).
+    pub unread: usize,
+    /// The new name being typed, while changing it.
+    renaming: Option<String>,
+    /// Put the cursor in the rename box / the chat box on the next frame.
+    rename_focus: bool,
+    chat_focus: bool,
+    /// Scroll the chat to its latest line on the next frame.
+    chat_jump: bool,
 
     // host
     /// Fingerprint of the last state sent, and where playback was then.
@@ -123,6 +132,11 @@ impl Session {
 
     pub fn member_count(&self) -> usize {
         self.members.len()
+    }
+
+    /// Songs can be added to the room from here.
+    pub fn can_add(&self) -> bool {
+        self.active() && (self.is_host() || self.queue)
     }
 
     fn leave(&mut self) {
@@ -364,8 +378,13 @@ fn on_event(app: &mut App, e: Event) {
             if !app.jam.chat_muted && !mine && !m.bot && talk {
                 chime(mention);
             }
-            if mention && app.page != Page::Jam {
-                app.toast(format!("{}: {}", m.by, m.text));
+            if app.page != Page::Jam {
+                if mention {
+                    app.toast(format!("{}: {}", m.by, m.text));
+                }
+                if !mine && !m.bot {
+                    app.jam.unread += 1;
+                }
             }
             let chat = &mut app.jam.chat;
             chat.push(m);
@@ -875,15 +894,16 @@ pub fn guest_action(app: &mut App, a: Action) -> Option<Action> {
 
 pub fn page(app: &mut App, ui: &mut Ui) {
     let avail = ui.available_width();
-    let w = avail.min(720.0);
+    let w = avail.min(if app.jam.active() { 880.0 } else { 720.0 });
     ui.horizontal(|ui| {
         ui.add_space(((avail - w) / 2.0).max(0.0));
         ui.vertical(|ui| {
             ui.set_width(w);
-            page_title(ui, crate::tr!("nav-listen-together"));
             if app.jam.active() {
+                app.jam.unread = 0;
                 room(app, ui);
             } else {
+                page_title(ui, crate::tr!("nav-listen-together"));
                 lobby(app, ui);
             }
         });
@@ -961,178 +981,500 @@ fn lobby(app: &mut App, ui: &mut Ui) {
     });
 }
 
+/// The room, laid out like the web page: its name and who's in it on top, the chat filling
+/// the rest of the window.
 fn room(app: &mut App, ui: &mut Ui) {
     let code = app.jam.conn.as_ref().map(|c| c.code.clone()).unwrap_or_default();
     let host = app.jam.is_host();
-    let status = if !app.jam.welcomed {
-        Some(crate::tr!("jam-connecting"))
-    } else if app.jam.reconnecting {
-        Some(crate::tr!("jam-reconnecting"))
-    } else {
-        None
-    };
-    settings_card(ui, |ui| {
-        ui.add_space(16.0);
-        dim(ui, if host { crate::tr!("jam-share-code") } else { crate::tr!("jam-you-joined") });
-        ui.add_space(6.0);
-        // A code reads best letter by letter; a web room's name ("friday-night") as it is.
-        let (shown, size) = if code.len() == crate::jam::CODE_LEN { (code.chars().map(|c| c.to_string()).collect::<Vec<_>>().join(" "), 40.0) } else { (code.clone(), 28.0) };
-        ui.label(RichText::new(shown).font(theme::bold(size)).color(theme::text()));
-        if let Some(s) = status {
-            ui.horizontal(|ui| {
-                super::widgets::loader(ui);
-                dim(ui, s);
-            });
-        }
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
+    ui.add_space(4.0);
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 60.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.vertical(|ui| {
+            ui.set_max_width((ui.available_width() - 380.0).max(140.0));
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.add(egui::Label::new(RichText::new(&code).font(theme::bold(28.0)).color(theme::text())).truncate());
+            if !app.jam.welcomed || app.jam.reconnecting {
+                ui.horizontal(|ui| {
+                    super::widgets::loader(ui);
+                    dim(ui, if app.jam.welcomed { crate::tr!("jam-reconnecting") } else { crate::tr!("jam-connecting") });
+                });
+            } else {
+                dim(ui, if host { crate::tr!("jam-share-code") } else { crate::tr!("jam-you-joined") });
+            }
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            room_menu(app, ui, &code, host);
+            ui.add_space(4.0);
             if pill(ui, crate::tr!("ui-copy-link"), Some(icon::LINK), true).clicked() {
                 app.share_pending = Some(crate::jam::share_link(&code));
                 app.toast(crate::tr!("status-link-copied"));
             }
             ui.add_space(8.0);
-            if pill(ui, crate::tr!("jam-copy-code"), Some(icon::COPY), false).clicked() {
-                app.share_pending = Some(code.clone());
-                app.toast(crate::tr!("jam-code-copied"));
-            }
+            people(app, ui);
         });
-        ui.add_space(16.0);
     });
+    ui.add_space(12.0);
+    chat(app, ui, &code);
+}
 
-    chat(app, ui);
-    section_label(ui, crate::tr!("settings-playback"), None);
-    settings_card(ui, |ui| {
-        if host {
-            let (mut queue, mut on) = (app.jam.queue, app.jam.control);
-            setting_row(ui, crate::tr!("jam-allow-add"), Some(crate::tr!("jam-allow-add-desc")), |ui| {
-                if toggle(ui, &mut queue, crate::tr!("jam-allow-add")).changed() {
-                    set_control(app, on, queue);
+/// Who's listening, like the web page's people button: a click on someone @mentions them,
+/// on yourself changes your name.
+fn people(app: &mut App, ui: &mut Ui) {
+    let resp = pill(ui, &crate::tr!("jam-listening-count", count = app.jam.members.len()), Some(icon::HEADPHONES), false);
+    let (mut mention, mut rename_me) = (None, false);
+    let accent = app.accent;
+    let s = &app.jam;
+    menu_popup(&resp).show(|ui| {
+        menu_body(ui, 260.0);
+        ui.add_space(4.0);
+        ui.label(RichText::new(crate::tr!("jam-people")).font(theme::semibold(12.5)).color(theme::text_dim()));
+        ui.add_space(4.0);
+        for m in &s.members {
+            let me = m.id == s.you;
+            let (r, row) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+            let row = row.on_hover_cursor(egui::CursorIcon::PointingHand);
+            if row.hovered() {
+                ui.painter().rect_filled(r, 8.0, theme::glass(0.08));
+            }
+            avatar(ui, pos2(r.left() + 18.0, r.center().y), 12.0, &m.name, false, accent);
+            let name = if me { format!("{} ({})", m.name, crate::tr!("room-you")) } else { m.name.clone() };
+            text_at(ui, pos2(r.left() + 38.0, r.center().y - 9.0), &name, theme::semibold(14.0), theme::text(), r.width() - 100.0);
+            if me {
+                super::vector::pencil(ui, pos2(r.right() - 16.0, r.center().y), 14.0, theme::text_dim());
+            } else if m.id == s.host {
+                ui.painter().text(pos2(r.right() - 8.0, r.center().y), Align2::RIGHT_CENTER, crate::tr!("jam-host"), theme::regular(12.5), theme::text_dim());
+            }
+            if row.clicked() {
+                if me {
+                    rename_me = true;
+                } else {
+                    mention = Some(m.name.clone());
                 }
-            });
-            divider(ui);
-            setting_row(ui, crate::tr!("jam-allow-control"), Some(crate::tr!("jam-allow-control-desc")), |ui| {
-                if toggle(ui, &mut on, crate::tr!("jam-allow-control")).changed() {
-                    set_control(app, on, queue);
-                }
-            });
-        } else {
-            let desc = match (app.jam.queue, app.jam.control) {
-                (true, true) => crate::tr!("jam-guest-can-do-both"),
-                (true, false) => crate::tr!("jam-guest-can-add"),
-                (false, true) => crate::tr!("jam-guest-can-control"),
-                (false, false) => crate::tr!("jam-host-controls"),
-            };
-            setting_row(ui, crate::tr!("jam-follow-host"), Some(desc), |_| {});
+                ui.close();
+            }
         }
-        divider(ui);
-        let (title, desc, label) = if host {
-            (crate::tr!("jam-end"), crate::tr!("jam-end-desc"), crate::tr!("jam-end-button"))
-        } else {
-            (crate::tr!("jam-leave"), crate::tr!("jam-leave-desc"), crate::tr!("jam-leave-button"))
+        ui.add_space(6.0);
+        let desc = match (s.queue, s.control) {
+            (true, true) => crate::tr!("jam-guest-can-do-both"),
+            (true, false) => crate::tr!("jam-guest-can-add"),
+            (false, true) => crate::tr!("jam-guest-can-control"),
+            (false, false) => crate::tr!("jam-host-controls"),
         };
-        setting_row(ui, title, Some(desc), |ui| {
-            if pill(ui, label, Some(icon::LOG_OUT), false).clicked() {
-                leave(app);
-            }
+        // Out of the menu's justified layout, which would spread a wrapped line's words apart.
+        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.add(egui::Label::new(RichText::new(desc).font(theme::regular(12.5)).color(theme::text_faint())).wrap());
         });
+        ui.add_space(4.0);
     });
+    if rename_me {
+        start_rename(app);
+    }
+    if let Some(n) = mention {
+        let input = &mut app.jam.chat_input;
+        if !input.is_empty() && !input.ends_with(' ') {
+            input.push(' ');
+        }
+        input.push_str(&format!("@{n} "));
+        app.jam.chat_focus = true;
+    }
+}
 
-    let n = app.jam.members.len();
-    section_label(ui, crate::tr!("jam-people"), Some(&crate::tr!("jam-listening-count", count = n)));
-    settings_card(ui, |ui| {
-        ui.add_space(6.0);
-        for m in &app.jam.members {
-            let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
-            let is_host = m.id == app.jam.host;
-            icon_at(ui, pos2(rect.left() + 12.0, rect.center().y), if is_host { icon::CROWN } else { icon::HEADPHONES }, 17.0, if is_host { app.accent } else { theme::text_dim() });
-            let you = if m.id == app.jam.you { " (you)" } else { "" };
-            ui.painter().text(pos2(rect.left() + 34.0, rect.center().y), Align2::LEFT_CENTER, format!("{}{you}", m.name), theme::semibold(14.5), theme::text());
-            if is_host {
-                ui.painter().text(pos2(rect.right() - 4.0, rect.center().y), Align2::RIGHT_CENTER, crate::tr!("jam-host"), theme::regular(12.5), theme::text_dim());
+/// The room's ⋯ menu: its code, chat sounds, the host's switches, and leaving.
+fn room_menu(app: &mut App, ui: &mut Ui, code: &str, host: bool) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
+    let more = more_button(ui, rect, egui::Id::unique("room-more"), crate::tr!("ui-more-options"));
+    menu_popup(&more).show(|ui| {
+        menu_body(ui, 240.0);
+        if code.len() == crate::jam::CODE_LEN && menu_action(ui, Some(icon::COPY), crate::tr!("jam-copy-code")) {
+            app.share_pending = Some(code.to_owned());
+            app.toast(crate::tr!("jam-code-copied"));
+        }
+        if menu_choice(ui, crate::tr!("room-chat-sounds"), !app.jam.chat_muted) {
+            app.jam.chat_muted = !app.jam.chat_muted;
+        }
+        if host {
+            let (queue, on) = (app.jam.queue, app.jam.control);
+            if menu_choice(ui, crate::tr!("jam-allow-add"), queue) {
+                set_control(app, on, !queue);
+            }
+            if menu_choice(ui, crate::tr!("jam-allow-control"), on) {
+                set_control(app, !on, queue);
             }
         }
-        ui.add_space(6.0);
+        menu_divider(ui);
+        if menu_action(ui, Some(icon::LOG_OUT), if host { crate::tr!("jam-end") } else { crate::tr!("jam-leave") }) {
+            leave(app);
+        }
     });
 }
 
-/// The room's chat, the same one the web page shows: lines (with their reactions, which a click
-/// adds or takes back) and a box to write in. Links and /commands work as they do on the web.
-fn chat(app: &mut App, ui: &mut Ui) {
-    section_label(ui, "Chat", None);
-    let mut send = None;
-    let mut react = None;
-    settings_card(ui, |ui| {
-        ui.add_space(8.0);
-        let me = my_name(app).to_lowercase();
-        // egui lets a scrolled list shrink to 64 px; a chat needs room for a few lines at least.
-        egui::ScrollArea::vertical().id_salt("jam-chat").max_height(320.0).min_scrolled_height(260.0).auto_shrink([false, true]).stick_to_bottom(true).show(ui, |ui| {
-            if app.jam.chat.is_empty() {
-                dim(ui, "No messages yet. Say hi, or paste a YouTube link to add it.");
-            }
-            for m in &app.jam.chat {
-                if m.bot && m.id.is_none() {
-                    // Joined / left: one quiet line.
-                    ui.label(RichText::new(&m.text).font(theme::regular(12.5)).color(theme::text_faint()));
-                    continue;
-                }
-                let mention = !m.bot && m.by.to_lowercase() != me && m.text.to_lowercase().contains(&format!("@{me}"));
-                ui.add_space(4.0);
-                ui.label(RichText::new(&m.by).font(theme::semibold(13.5)).color(if m.bot { app.accent } else { theme::text() }));
-                ui.add(egui::Label::new(RichText::new(&m.text).font(theme::regular(14.0)).color(if mention { app.accent } else { theme::text() })).wrap());
-                if !m.reactions.is_empty() {
-                    ui.horizontal_wrapped(|ui| {
-                        let mut emojis: Vec<_> = m.reactions.iter().collect();
-                        emojis.sort_by(|a, b| a.0.cmp(b.0));
-                        for (emoji, r) in emojis {
-                            let who = if r.mine { std::iter::once("you".to_owned()).chain(r.others.iter().cloned()).collect::<Vec<_>>() } else { r.others.clone() };
-                            let pill = ui.add(egui::Button::new(RichText::new(format!("{emoji} {}", r.n)).font(theme::semibold(12.5)).color(if r.mine { app.accent } else { theme::text_dim() })).small());
-                            if pill.on_hover_text(format!("{} reacted", who.join(", "))).clicked()
-                                && let Some(id) = &m.id
-                            {
-                                react = Some((id.clone(), emoji.clone()));
-                            }
-                        }
-                    });
-                }
-            }
-        });
-        ui.add_space(8.0);
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), 40.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let go = pill(ui, "Send", None, true).clicked();
-            ui.add_space(10.0);
-            let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
-            ui.painter().rect_filled(rect, 10.0, theme::glass(0.08));
-            let inner = rect.shrink2(vec2(14.0, 4.0));
-            let edit = ui.put(
-                inner,
-                egui::TextEdit::singleline(&mut app.jam.chat_input)
-                    .hint_text(RichText::new("Message the room · @name · paste a link · /help").color(theme::text_faint()))
-                    .font(theme::regular(14.0))
-                    .char_limit(500)
-                    .frame(egui::Frame::NONE)
-                    .align(egui::Align2::LEFT_CENTER)
-                    .desired_width(inner.width()),
-            );
-            let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if (go || enter) && !app.jam.chat_input.trim().is_empty() {
-                send = Some(std::mem::take(&mut app.jam.chat_input));
-                edit.request_focus();
-            }
-        });
-        ui.add_space(6.0);
-        let mut sounds = !app.jam.chat_muted;
-        setting_row(ui, "Chat sounds", Some("A beep for messages, a voice when someone @mentions you"), |ui| {
-            if toggle(ui, &mut sounds, "Chat sounds").changed() {
-                app.jam.chat_muted = !sounds;
-            }
-        });
-    });
+fn start_rename(app: &mut App) {
+    app.jam.renaming = Some(my_name(app));
+    app.jam.rename_focus = true;
+}
+
+/// Go by `raw` from now on: in the room (everyone sees it change) and next time.
+fn rename(app: &mut App, raw: &str) {
+    let next: String = raw.trim().chars().take(32).collect();
+    app.jam.renaming = None;
+    if next.is_empty() || next == my_name(app) {
+        return;
+    }
+    app.jam.name = next.clone();
     if let Some(c) = &app.jam.conn {
-        if let Some(text) = send {
-            c.chat(text.trim());
+        c.rename(&next);
+    }
+}
+
+/// The web page's quick reactions, in its order.
+const QUICK: [&str; 6] = ["👀", "👍", "❤️", "😂", "🔥", "🎶"];
+const QUICK_W: f32 = 28.0;
+/// Lucide's send (ISC), which the icon font's subset hasn't got.
+const SEND: &str = "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11zm7.318-19.539-10.94 10.939";
+/// The web page's colours for people (its `HUES`), picked by name the same way, so someone
+/// looks the same in the app and in a browser.
+const HUES: [Color32; 7] = [
+    Color32::from_rgb(0xff, 0xb5, 0x47),
+    Color32::from_rgb(0xff, 0x7a, 0x59),
+    Color32::from_rgb(0x7f, 0xd1, 0xb9),
+    Color32::from_rgb(0x8f, 0xb8, 0xff),
+    Color32::from_rgb(0xf2, 0x9a, 0xc7),
+    Color32::from_rgb(0xc9, 0xe3, 0x7a),
+    Color32::from_rgb(0xf5, 0xd7, 0x6e),
+];
+
+fn hue(name: &str) -> Color32 {
+    HUES[(name.chars().fold(7u32, |h, c| h.wrapping_mul(31).wrapping_add(c as u32)) % HUES.len() as u32) as usize]
+}
+
+/// A name in its colour, darker on a light background, where the pastel would be hard to read.
+fn name_color(name: &str) -> Color32 {
+    if theme::light() { theme::lerp_color(hue(name), Color32::BLACK, 0.45) } else { hue(name) }
+}
+
+/// Someone's round avatar with their initial, or the DJ's.
+fn avatar(ui: &Ui, c: Pos2, r: f32, name: &str, bot: bool, accent: Color32) {
+    if bot {
+        ui.painter().circle_filled(c, r, accent);
+        icon_at(ui, c, icon::HEADPHONES, r * 1.05, Color32::WHITE);
+        return;
+    }
+    ui.painter().circle_filled(c, r, hue(name));
+    let initial: String = name.chars().next().into_iter().flat_map(char::to_uppercase).collect();
+    ui.painter().text(c, Align2::CENTER_CENTER, initial, theme::bold(r * 0.95), Color32::from_rgb(0x1b, 0x17, 0x14));
+}
+
+/// Minutes this computer's clock is ahead of UTC, for messages' times of day.
+static UTC_OFFSET: std::sync::LazyLock<i64> = std::sync::LazyLock::new(|| i64::from(crate::ytmapi::utc_offset_minutes()));
+
+/// A message's time of day here, as "14:05".
+fn clock(at: u64) -> String {
+    if at == 0 {
+        return String::new();
+    }
+    let mins = (at as i64 / 60_000 + *UTC_OFFSET).rem_euclid(24 * 60);
+    format!("{:02}:{:02}", mins / 60, mins % 60)
+}
+
+/// A message's text: @names and links in the accent colour, as the web page shows them.
+fn text_job(text: &str, accent: Color32, bot: bool) -> egui::text::LayoutJob {
+    let base = egui::TextFormat { font_id: theme::regular(14.5), color: if bot { theme::text_dim() } else { theme::text() }, ..Default::default() };
+    let mut job = egui::text::LayoutJob::default();
+    for (i, word) in text.split(' ').enumerate() {
+        if i > 0 {
+            job.append(" ", 0.0, base.clone());
         }
-        if let Some((id, emoji)) = react {
-            c.react(&id, &emoji);
+        let format = if word.len() > 1 && word.starts_with('@') {
+            egui::TextFormat { font_id: theme::semibold(14.5), color: accent, ..base.clone() }
+        } else if word.starts_with("http://") || word.starts_with("https://") {
+            egui::TextFormat { color: accent, underline: egui::Stroke::new(1.0, theme::with_alpha(accent, 0.6)), ..base.clone() }
+        } else {
+            base.clone()
+        };
+        job.append(word, 0.0, format);
+    }
+    job
+}
+
+/// The chat, like the web page's: one person's lines in a row under one name, reactions
+/// under a line and a bar of quick ones over it on hover, lines that @mention you lit up.
+fn messages(ui: &mut Ui, chat: &[ChatMsg], me: &str, accent: Color32, react: &mut Option<(String, String)>) {
+    if chat.is_empty() {
+        ui.add_space(10.0);
+        dim(ui, crate::tr!("room-chat-empty"));
+        return;
+    }
+    let width = ui.available_width();
+    let mut prev: Option<&ChatMsg> = None;
+    for (i, m) in chat.iter().enumerate() {
+        // Joined, left, renamed: one quiet line.
+        if m.bot && m.id.is_none() {
+            ui.add_space(6.0);
+            ui.vertical_centered(|ui| ui.label(RichText::new(m.text.trim_start_matches("👋 ")).font(theme::regular(12.5)).color(theme::text_faint())));
+            prev = None;
+            continue;
+        }
+        let cont = !m.bot && prev.is_some_and(|p| p.by == m.by && m.at.saturating_sub(p.at) < 5 * 60_000);
+        let mentioned = !m.bot && m.by.to_lowercase() != me && m.text.to_lowercase().contains(&format!("@{me}"));
+        ui.add_space(if cont { 1.0 } else { 8.0 });
+        let bg = ui.painter().add(egui::Shape::Noop);
+        let row = ui
+            .push_id(i, |ui| {
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    let (av, _) = ui.allocate_exact_size(vec2(32.0, if cont { 1.0 } else { 32.0 }), Sense::hover());
+                    if !cont {
+                        avatar(ui, av.center(), 16.0, &m.by, m.bot, accent);
+                    }
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        if !cont {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 8.0;
+                                ui.label(RichText::new(&m.by).font(theme::semibold(14.0)).color(if m.bot { accent } else { name_color(&m.by) }));
+                                ui.label(RichText::new(clock(m.at)).font(theme::regular(11.5)).color(theme::text_faint()));
+                            });
+                        }
+                        ui.add(egui::Label::new(text_job(&m.text, accent, m.bot)).wrap());
+                        reactions(ui, m, accent, react);
+                    });
+                })
+            })
+            .inner
+            .response
+            .rect;
+        let rect = Rect::from_min_max(pos2(row.left() - 4.0, row.top() - 3.0), pos2(row.left() + width - 2.0, row.bottom() + 3.0));
+        let bar = m.id.as_ref().map(|_| {
+            let w = QUICK.len() as f32 * QUICK_W + 8.0;
+            Rect::from_min_size(pos2(rect.right() - w - 6.0, rect.top() - 12.0), vec2(w, 32.0))
+        });
+        let hovered = ui.rect_contains_pointer(bar.map_or(rect, |b| rect.union(b)));
+        let shapes = if mentioned {
+            vec![egui::Shape::rect_filled(rect, 8.0, theme::with_alpha(accent, 0.12)), egui::Shape::rect_filled(Rect::from_min_size(rect.min, vec2(3.0, rect.height())), 1.5, accent)]
+        } else if hovered {
+            vec![egui::Shape::rect_filled(rect, 8.0, theme::glass(0.05))]
+        } else {
+            Vec::new()
+        };
+        ui.painter().set(bg, egui::Shape::Vec(shapes));
+        if let (true, Some(id), Some(bar)) = (hovered, &m.id, bar) {
+            quick_bar(ui, bar, id, react);
+        }
+        prev = (!m.bot).then_some(m);
+    }
+}
+
+fn quick_bar(ui: &mut Ui, bar: Rect, id: &str, react: &mut Option<(String, String)>) {
+    ui.painter().rect(bar, 10.0, theme::panel(0.98), egui::Stroke::new(1.0, theme::glass(0.14)), egui::StrokeKind::Inside);
+    for (k, e) in QUICK.iter().enumerate() {
+        let r = Rect::from_min_size(pos2(bar.left() + 4.0 + k as f32 * QUICK_W, bar.top() + 2.0), vec2(QUICK_W, 28.0));
+        let resp = ui.interact(r, egui::Id::unique(("room-react", id, k)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        if resp.hovered() {
+            ui.painter().rect_filled(r.shrink(1.0), 7.0, theme::glass(0.14));
+        }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, *e, theme::regular(16.0), theme::text());
+        if resp.clicked() {
+            *react = Some((id.to_owned(), (*e).to_owned()));
+        }
+    }
+}
+
+/// A line's reactions: a click adds yours or takes it back; hovering says who.
+fn reactions(ui: &mut Ui, m: &ChatMsg, accent: Color32, react: &mut Option<(String, String)>) {
+    if m.reactions.is_empty() {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+        let mut all: Vec<_> = m.reactions.iter().collect();
+        all.sort_by(|a, b| a.0.cmp(b.0));
+        for (emoji, r) in all {
+            let who: Vec<&str> = r.mine.then_some(crate::tr!("room-you")).into_iter().chain(r.others.iter().map(String::as_str)).collect();
+            let chip = egui::Button::new(RichText::new(format!("{emoji} {}", r.n)).font(theme::semibold(12.5)).color(if r.mine { accent } else { theme::text_dim() }))
+                .fill(if r.mine { theme::with_alpha(accent, 0.16) } else { theme::glass(0.07) })
+                .stroke(egui::Stroke::new(1.0, if r.mine { theme::with_alpha(accent, 0.55) } else { theme::glass(0.10) }))
+                .corner_radius(11.0)
+                .min_size(vec2(0.0, 24.0));
+            if ui.add(chip).on_hover_text(crate::tr!("room-reacted", names = who.join(", "))).clicked()
+                && let Some(id) = &m.id
+            {
+                *react = Some((id.clone(), emoji.clone()));
+            }
+        }
+    });
+}
+
+/// While an @name is being typed at the end of the message: where it starts, and who it could be.
+fn mention_names(app: &App, me: &str) -> (usize, Vec<String>) {
+    let input = &app.jam.chat_input;
+    let start = input.rfind(' ').map_or(0, |i| i + 1);
+    let Some(typed) = input[start..].strip_prefix('@') else { return (start, Vec::new()) };
+    let typed = typed.to_lowercase();
+    let mut names: Vec<String> = Vec::new();
+    for m in &app.jam.members {
+        let name = m.name.to_lowercase();
+        if name != me && name != typed && name.starts_with(&typed) && !names.contains(&m.name) {
+            names.push(m.name.clone());
+        }
+    }
+    names.truncate(5);
+    (start, names)
+}
+
+/// The room's chat: the messages, scrolling on their own in the room the window leaves, then
+/// who you're chatting as, and the box to write in (Enter sends; `/nick <name>` renames).
+fn chat(app: &mut App, ui: &mut Ui, code: &str) {
+    let accent = app.accent;
+    let me = my_name(app);
+    let me_lower = me.to_lowercase();
+    let bottom = ui.clip_rect().bottom() - app.page_insets[1] - 24.0;
+    let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), (bottom - ui.cursor().top()).max(360.0)), Sense::hover());
+    ui.painter().rect(card, 16.0, theme::glass(0.04), egui::Stroke::new(1.0, theme::glass(0.08)), egui::StrokeKind::Inside);
+    let inner = card.shrink2(vec2(14.0, 12.0));
+    let (start, names) = mention_names(app, &me_lower);
+    let foot_h = 26.0 + 8.0 + 44.0 + if names.is_empty() { 0.0 } else { 34.0 };
+    let list_rect = Rect::from_min_max(inner.min, pos2(inner.right(), inner.bottom() - foot_h - 6.0));
+    let foot_rect = Rect::from_min_max(pos2(inner.left(), inner.bottom() - foot_h), inner.max);
+
+    let mut react = None;
+    let jump = std::mem::take(&mut app.jam.chat_jump);
+    let mut list = ui.new_child(egui::UiBuilder::new().id_salt("room-chat-list").max_rect(list_rect).layout(egui::Layout::top_down(egui::Align::Min)));
+    let out = egui::ScrollArea::vertical().id_salt("room-chat").auto_shrink(false).stick_to_bottom(true).show(&mut list, |ui| {
+        messages(ui, &app.jam.chat, &me_lower, accent, &mut react);
+        ui.add_space(4.0);
+        if jump {
+            ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+        }
+    });
+    // Scrolled up a way: a button back down, as on the web page.
+    if out.state.clamped_offset().y + out.inner_rect.height() < out.content_size.y - 80.0 {
+        let g = ui.painter().layout_no_wrap(format!("↓  {}", crate::tr!("room-jump-latest")), theme::semibold(13.0), Color32::WHITE);
+        let r = Rect::from_center_size(pos2(out.inner_rect.center().x, out.inner_rect.bottom() - 24.0), vec2(g.size().x + 32.0, 32.0));
+        let resp = ui.interact(r, egui::Id::unique("room-jump"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        ui.painter().rect_filled(r, 16.0, if resp.hovered() { theme::lerp_color(accent, Color32::BLACK, 0.15) } else { accent });
+        ui.painter().galley(r.center() - g.size() / 2.0, g, Color32::WHITE);
+        if resp.clicked() {
+            app.jam.chat_jump = true;
+            ui.ctx().request_repaint();
+        }
+    }
+
+    let mut foot = ui.new_child(egui::UiBuilder::new().id_salt("room-chat-foot").max_rect(foot_rect).layout(egui::Layout::top_down(egui::Align::Min)));
+    name_line(app, &mut foot, &me, accent);
+    foot.add_space(8.0);
+    if !names.is_empty() {
+        foot.horizontal(|ui| {
+            for n in &names {
+                let chip = egui::Button::new(RichText::new(format!("@{n}")).font(theme::semibold(13.0)).color(accent)).fill(theme::glass(0.08)).corner_radius(12.0).min_size(vec2(0.0, 26.0));
+                if ui.add(chip).clicked() {
+                    app.jam.chat_input.truncate(start);
+                    app.jam.chat_input.push_str(&format!("@{n} "));
+                    app.jam.chat_focus = true;
+                }
+            }
+        });
+        foot.add_space(8.0);
+    }
+    if let Some(text) = composer(app, &mut foot, code, accent) {
+        match text.trim().strip_prefix("/nick ") {
+            Some(name) => rename(app, name),
+            None => {
+                if let Some(c) = &app.jam.conn {
+                    c.chat(text.trim());
+                }
+            }
+        }
+    }
+    if let (Some((id, emoji)), Some(c)) = (react, &app.jam.conn) {
+        c.react(&id, &emoji);
+    }
+}
+
+/// Who you're chatting as, and changing it: the web page's people list or `/nick`.
+fn name_line(app: &mut App, ui: &mut Ui, me: &str, accent: Color32) {
+    let (mut start, mut save, mut cancel) = (false, None, false);
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 26.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let (r, _) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::hover());
+        avatar(ui, r.center(), 10.0, me, false, accent);
+        dim(ui, crate::tr!("room-chatting-as"));
+        match &mut app.jam.renaming {
+            None => {
+                ui.label(RichText::new(me).font(theme::semibold(13.5)).color(name_color(me)));
+                let change = ui.add(egui::Button::new(RichText::new(crate::tr!("room-change-name")).font(theme::regular(13.0)).color(accent)).frame(false));
+                start = change.on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
+            }
+            Some(buf) => {
+                let (field, _) = ui.allocate_exact_size(vec2(180.0, 26.0), Sense::hover());
+                ui.painter().rect_filled(field, 8.0, theme::glass(0.10));
+                let inner = field.shrink2(vec2(8.0, 2.0));
+                let edit = ui.put(inner, egui::TextEdit::singleline(buf).font(theme::semibold(13.5)).char_limit(32).frame(egui::Frame::NONE).align(Align2::LEFT_CENTER).desired_width(inner.width()));
+                if std::mem::take(&mut app.jam.rename_focus) {
+                    edit.request_focus();
+                }
+                let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let ok = ui.add(egui::Button::new(RichText::new(crate::tr!("room-save-name")).font(theme::semibold(13.0)).color(accent)).frame(false));
+                if ok.clicked() || enter {
+                    save = Some(buf.clone());
+                }
+                let no = ui.add(egui::Button::new(RichText::new(crate::tr!("room-cancel")).font(theme::regular(13.0)).color(theme::text_dim())).frame(false));
+                cancel = no.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+            }
+        }
+    });
+    if start {
+        start_rename(app);
+    }
+    if let Some(name) = save {
+        rename(app, &name);
+    } else if cancel {
+        app.jam.renaming = None;
+    }
+}
+
+/// The box to write in, with the send button at its end. Returns what's sent.
+fn composer(app: &mut App, ui: &mut Ui, code: &str, accent: Color32) -> Option<String> {
+    let mut send = None;
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 44.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let ready = !app.jam.chat_input.trim().is_empty();
+        let (r, go) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::click());
+        let go = super::widgets::named(go, crate::tr!("room-send")).on_hover_text(crate::tr!("room-send")).on_hover_cursor(egui::CursorIcon::PointingHand);
+        ui.painter().circle_filled(r.center(), 20.0, if ready { accent } else { theme::glass(0.10) });
+        super::vector::lucide(ui, SEND, r.center() + vec2(-1.0, 1.0), 18.0, if ready { Color32::WHITE } else { theme::text_faint() });
+        ui.add_space(8.0);
+        let (field, _) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::hover());
+        ui.painter().rect_filled(field, 22.0, theme::glass(0.08));
+        let inner = field.shrink2(vec2(18.0, 4.0));
+        let edit = ui.put(
+            inner,
+            egui::TextEdit::singleline(&mut app.jam.chat_input)
+                .hint_text(RichText::new(crate::tr!("room-chat-hint", room = code)).color(theme::text_faint()))
+                .font(theme::regular(14.5))
+                .char_limit(500)
+                .frame(egui::Frame::NONE)
+                .align(Align2::LEFT_CENTER)
+                .desired_width(inner.width()),
+        );
+        if std::mem::take(&mut app.jam.chat_focus) {
+            edit.request_focus();
+        }
+        let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if (go.clicked() || enter) && ready {
+            send = Some(std::mem::take(&mut app.jam.chat_input));
+            edit.request_focus();
+        }
+    });
+    send
+}
+
+#[cfg(test)]
+mod chat_tests {
+    use super::{HUES, hue};
+
+    /// Indexes the web page's colorOf gives these names (worked out in a browser).
+    #[test]
+    fn names_get_the_web_pages_colours() {
+        for (name, i) in [("An", 4), ("Duy", 6), ("Nguyễn Duy Nguyên", 4), ("web-tester-long-name", 2), ("🎧dj", 0)] {
+            assert_eq!(hue(name), HUES[i], "{name}");
         }
     }
 }

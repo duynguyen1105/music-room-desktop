@@ -627,7 +627,7 @@ mod tests {
         assert!(Card::new(&song(), &prefs).buttons.is_empty());
         let link = "https://grapedjuice.github.io/ytm-rs/jam/?c=ABC234";
         let c = Card::new(&Presence { jam: Some(link.into()), ..song() }, &prefs);
-        assert_eq!(c.buttons, vec![("Listen together", link.to_owned())]);
+        assert_eq!(c.buttons, vec![("Room", link.to_owned())]);
     }
 
     #[test]

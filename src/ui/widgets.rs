@@ -1298,7 +1298,9 @@ pub fn song_actions_rest(ui: &mut Ui, t: &Track, acts: &mut Vec<Action>) {
     if menu_action(ui, Some(icon::SKIP_FORWARD), crate::tr!("player-play-next")) {
         acts.push(Action::PlayNext(t.clone()));
     }
-    if menu_action(ui, Some(icon::LIST_MUSIC), crate::tr!("ui-add-queue")) {
+    // In a room the queue is the room's: say so.
+    let room = ui.data(|d| d.get_temp::<bool>(egui::Id::unique("room-add"))).unwrap_or(false);
+    if menu_action(ui, Some(icon::LIST_MUSIC), if room { crate::tr!("room-add") } else { crate::tr!("ui-add-queue") }) {
         acts.push(Action::Enqueue(t.clone()));
     }
     if menu_action(ui, Some(icon::RADIO), crate::tr!("player-start-radio")) {
@@ -1554,6 +1556,13 @@ pub fn track_row(ui: &mut Ui, t: &Track, o: &RowOpts, acts: &mut Vec<Action>) ->
     let opacity = if dimmed { 0.58 } else { 1.0 };
     let dur_w = 52.0;
     let rating_w = if show_rating { 28.0 } else { 0.0 };
+    // In a room: a button that adds the song to it, before the heart. Not in Up next, where
+    // the song is already.
+    let room_add = !o.pick
+        && o.selected.is_none()
+        && o.queue_remove.is_none()
+        && ui.data(|d| d.get_temp::<bool>(egui::Id::unique("room-add")).unwrap_or(false) && !d.get_temp::<bool>(egui::Id::unique("in-queue")).unwrap_or(false));
+    let add_w = if room_add { 30.0 } else { 0.0 };
     // Picking: the cover (left 54 px) plays, the rest of the row picks.
     let hit_left = if o.pick && o.number.is_none() { rect.left() + 54.0 } else { rect.left() };
     let hit_rect = Rect::from_min_max(pos2(hit_left, rect.top()), pos2(rect.right() - 42.0, rect.bottom()));
@@ -1629,7 +1638,7 @@ pub fn track_row(ui: &mut Ui, t: &Track, o: &RowOpts, acts: &mut Vec<Action>) ->
     }
     let right = rect.right() - 41.0 - rl.pad;
     let dim = theme::with_alpha(theme::text_dim(), rl.byline_alpha * opacity);
-    let text_right = right - dur_w - rating_w;
+    let text_right = right - dur_w - rating_w - add_w;
     let avail = text_right - x;
     let wide = avail > 520.0;
     // Album rows (numbered) are just song name and plays; other rows are
@@ -1695,7 +1704,7 @@ pub fn track_row(ui: &mut Ui, t: &Track, o: &RowOpts, acts: &mut Vec<Action>) ->
             SongRating::Dislike => crate::tr!("ui-remove-dislike"),
             SongRating::Indifferent => crate::tr!("ui-like-song"),
         };
-        let slot = Rect::from_center_size(pos2(text_right + rating_w / 2.0, cy), Vec2::splat(26.0));
+        let slot = Rect::from_center_size(pos2(text_right + add_w + rating_w / 2.0, cy), Vec2::splat(26.0));
         let button = named(ui.interact(slot, base.id.with(("rating", label)), Sense::click()), label)
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let gesture = super::ratings::like_gesture(ui, &button, super::ratings::rating_id(t), rating == SongRating::Like, None);
@@ -1728,6 +1737,20 @@ pub fn track_row(ui: &mut Ui, t: &Track, o: &RowOpts, acts: &mut Vec<Action>) ->
                 SongRating::Dislike => Action::RemoveDislike(super::ratings::rating_id(t).to_owned()),
                 SongRating::Indifferent => Action::Like(super::ratings::rated_track(t), true),
             });
+        }
+    }
+    if room_add {
+        let slot = Rect::from_center_size(pos2(text_right + add_w / 2.0, cy), Vec2::splat(28.0));
+        let add = named(ui.interact(slot, base.id.with("room-add"), Sense::click()), crate::tr!("room-add"))
+            .on_hover_text(crate::tr!("room-add"))
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if add.hovered() {
+            ui.painter().circle_filled(slot.center(), 14.0, theme::glass(0.16));
+        }
+        icon_at(ui, slot.center(), icon::LIST_PLUS, 16.0, if add.hovered() { o.accent } else if hovered { theme::text() } else { dim });
+        focus_ring(ui, &add, slot, 14.0);
+        if add.clicked() {
+            acts.push(Action::Enqueue(t.clone()));
         }
     }
     // Not `hovered`: the queue's drag grip counts as dragged from the press, which would hide

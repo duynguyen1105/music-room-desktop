@@ -594,7 +594,10 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
     nav(ui, icon::COMPASS, crate::tr!("nav-explore"), Page::Explore, matches!(p, Page::Explore | Page::Mood(_)), &mut go_to);
     nav(ui, icon::LIBRARY, crate::tr!("nav-library"), Page::Library(LibTab::Playlists), matches!(p, Page::Library(_)), &mut go_to);
     let jam_label = match app.jam.member_count() {
-        n if app.jam.active() && n > 0 => crate::tr!("jam-listening-count", count = n),
+        n if app.jam.active() && n > 0 => match app.jam.unread {
+            0 => crate::tr!("jam-listening-count", count = n),
+            u => format!("{} · {}", crate::tr!("jam-listening-count", count = n), crate::tr!("room-unread", count = u)),
+        },
         _ => crate::tr!("nav-listen-together").to_owned(),
     };
     nav(ui, icon::USERS, &jam_label, Page::Jam, p == Page::Jam, &mut go_to);

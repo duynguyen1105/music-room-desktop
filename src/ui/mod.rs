@@ -1877,6 +1877,8 @@ impl eframe::App for App {
             self.apply(a);
         }
         jam::tick(self);
+        // Song rows offer Add to room while songs can be added (widgets::track_row reads it).
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("room-add"), self.jam.can_add()));
         self.seek_wheel_rest(ctx, now);
         jam::dev_script(self, ctx, now);
         self.dev_skip(ctx, now);
