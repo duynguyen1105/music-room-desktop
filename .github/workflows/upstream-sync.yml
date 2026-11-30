@@ -1,0 +1,84 @@
+name: Upstream sync
+
+# Every Monday, 09:00 Vietnam time: what ytm-rs (grapedjuice/ytm-rs) changed since we last took it in.
+# Its new commits are merged into the `sync/upstream` branch and listed, with its latest releases, in one
+# pull request (updated each week until merged), and the tests are started on it. A merge that conflicts
+# (usually the version number, which both sides bump) becomes an issue listing the files instead.
+# Nothing reaches main until someone merges the pull request.
+on:
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Without tags: ytm-rs's own v0.x tags would clash with ours.
+      - name: Fetch ytm-rs
+        run: |
+          git remote add upstream https://github.com/grapedjuice/ytm-rs.git
+          git fetch --no-tags upstream main
+
+      - name: Merge into sync/upstream
+        id: merge
+        run: |
+          new=$(git rev-list --count --no-merges HEAD..upstream/main)
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          if [ "$new" -eq 0 ]; then echo "Up to date with ytm-rs"; exit 0; fi
+          {
+            echo "ytm-rs has $new new commit(s) since we last took it in."
+            echo
+            echo "## Its latest releases"
+            gh release list -R grapedjuice/ytm-rs --exclude-pre-releases --limit 5 --json tagName,publishedAt --jq '.[] | "- [\(.tagName)](https://github.com/grapedjuice/ytm-rs/releases/tag/\(.tagName)) \(.publishedAt[:10])"'
+            echo
+            echo "## New commits"
+            git log --no-merges --format='- %s ([%h](https://github.com/grapedjuice/ytm-rs/commit/%H))' HEAD..upstream/main
+          } > notes.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B sync/upstream
+          if git merge --no-edit upstream/main; then
+            echo "clean=true" >> "$GITHUB_OUTPUT"
+          else
+            { echo; echo "## Files that conflict"; git diff --name-only --diff-filter=U | sed 's/^/- /'; } >> notes.md
+            git merge --abort
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open or update the pull request
+        if: steps.merge.outputs.new != '0' && steps.merge.outputs.clean == 'true'
+        run: |
+          git push --force origin sync/upstream
+          title="Sync ytm-rs: ${{ steps.merge.outputs.new }} new commit(s)"
+          if [ "$(gh pr view sync/upstream --json state --jq .state 2>/dev/null)" = OPEN ]; then
+            gh pr edit sync/upstream --title "$title" --body-file notes.md
+          else
+            gh pr create --head sync/upstream --base main --title "$title" --body-file notes.md
+          fi
+          # A pull request opened with this token doesn't start other workflows: start the tests here.
+          gh workflow run tests.yml --ref sync/upstream
+
+      - name: Open or update the issue
+        if: steps.merge.outputs.new != '0' && steps.merge.outputs.clean == 'false'
+        run: |
+          gh label create upstream-sync --color 5319e7 --description "ytm-rs changes to take in" --force
+          title="ytm-rs update needs a hand merge: ${{ steps.merge.outputs.new }} new commit(s)"
+          num=$(gh issue list --label upstream-sync --state open --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --title "$title" --body-file notes.md
+          else
+            gh issue create --title "$title" --label upstream-sync --body-file notes.md
+          fi
