@@ -127,7 +127,7 @@ settings-0-db = 0 分貝
 ## Playback speed
 
 settings-playback-speed = 播放速度
-settings-playback-speed-desc = 也可以透過播放器列中的按鈕更快或更慢地播放歌曲。更快的聲音更高，更慢的聲音更低，就像唱片一樣。歌詞停留在時間。每次ytm-rs啟動時返回1×。
+settings-playback-speed-desc = 也可以透過播放器列中的按鈕更快或更慢地播放歌曲。更快的聲音更高，更慢的聲音更低，就像唱片一樣。歌詞停留在時間。每次Music Room啟動時返回1×。
 settings-speed = 速度
 settings-keep-pitch = 保持音高
 settings-keep-pitch-desc = 加快或放慢，但不會變高或變低。關閉後，音高會隨速度變化，像唱片一樣。
@@ -274,19 +274,15 @@ settings-keep-on-top-wayland-restart-desc = 視窗從下次啟動起改變。
 
 ## App icon
 
-settings-app-icon-note-linux = 更改應用程式選單、視窗和托盤中的圖標
-settings-app-icon-note = 變更視窗、工作列、托盤和開始功能表上的圖標
 settings-app-icon = 應用程式圖標
 settings-preview = 預覽
-settings-preview-desc = 它在工作列和托盤中的外觀。
-settings-app-icon-named = 應用程式圖示：{ $name }
 
 ## Connections
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = 讓這台電腦上的 Stream Deck 插件控製播放。
 settings-lastfm-connected = 將您所玩的內容記錄到 { $name } 的個人資料中。
-settings-lastfm-allow = 允許在瀏覽器中開啟的 Last.fm 頁面上使用 ytm-rs。
+settings-lastfm-allow = 允許在瀏覽器中開啟的 Last.fm 頁面上使用 Music Room。
 settings-lastfm-desc = 將您播放的內容記錄到您的 Last.fm 個人資料中。
 settings-disconnect = 斷開連接
 settings-connect = 連接
@@ -327,7 +323,7 @@ settings-song-notifications-unavailable = 需要安裝的應用程式：Windows 
 settings-song-notifications = 歌曲通知
 settings-close-to-tray-restart-desc = 在Wayland上，視窗只能隱藏在托盤中，並在重新啟動後返回。直到那時×將其最小化。
 settings-title-bar = 標題欄
-settings-title-bar-desc = 誰繪製視窗的標題列和按鈕。自動使用 ytm-rs，桌面不繪製（GNOME 在 Wayland 上）。
+settings-title-bar-desc = 誰繪製視窗的標題列和按鈕。自動使用 Music Room，桌面不繪製（GNOME 在 Wayland 上）。
 settings-title-bar-restart-desc = 標題列從下次開始時發生變化。
 settings-collapse-sidebar = 折疊側邊欄
 settings-collapse-sidebar-desc = 對於狹窄的窗口，僅在側邊欄中顯示圖示。頂部的選單按鈕具有相同的作用。
@@ -382,11 +378,11 @@ settings-proxy = 代理
 settings-proxy-use-system = 使用 Windows 設定
 settings-proxy-use-system-system = 使用系統設定
 settings-proxy-off = 不使用代理
-settings-proxy-desc = 發送 ytm-rs 透過代理程式取得的所有內容：歌曲、歌詞、登入並一起收聽。
+settings-proxy-desc = 發送 Music Room 透過代理程式取得的所有內容：歌曲、歌詞、登入並一起收聽。
 settings-proxy-windows-uses = Windows 設定為使用 { $proxy }。
-settings-proxy-windows-none = Windows 未設定為使用代理，因此 ytm-rs 直接連線。
+settings-proxy-windows-none = Windows 未設定為使用代理，因此 Music Room 直接連線。
 settings-proxy-environment-sets = 環境設定{ $proxy }。
-settings-proxy-environment-none = 沒有設定HTTPS_PROXY或ALL_PROXY，所以ytm-rs直接連接。
+settings-proxy-environment-none = 沒有設定HTTPS_PROXY或ALL_PROXY，所以Music Room直接連接。
 settings-windows-proxy = Windows代理
 settings-system-proxy = 系統代理
 settings-proxy-address = 代理地址
@@ -446,7 +442,7 @@ settings-updates-dev-build = 更新僅適用於已安裝或可攜式應用程式
 settings-checking-for-updates = 正在檢查更新...
 settings-up-to-date = 您使用的是最新版本 ({ $version })。
 settings-update-downloading = 正在下載{ $version }…{ $percent }%
-settings-update-ready = { $version } 版本已準備就緒。它會在您關閉 ytm-rs 時安裝。
+settings-update-ready = { $version } 版本已準備就緒。它會在您關閉 Music Room 時安裝。
 settings-update-available = 版本 { $version } 已發布。 { $step }
 settings-update-failed = 無法檢查更新：{ $error }
 settings-update-rate-limited = GitHub 正在限制你所在網路的更新檢查。請在 { $minutes } 分鐘後再試。
@@ -462,7 +458,7 @@ settings-restart-to-update = 重新啟動以更新
 settings-download = 下載
 settings-check-now = 立即檢查
 settings-another-copy = 另一份
-settings-another-copy-desc = ytm-rs 也是從 { $kind } 安裝的。若要刪除該副本，請執行 { $cmd }
+settings-another-copy-desc = Music Room 也是從 { $kind } 安裝的。若要刪除該副本，請執行 { $cmd }
 settings-whats-new = 最新消息
 settings-whats-new-in = { $version } 的新功能
 

@@ -141,7 +141,7 @@ mod shape {
     fn restore_msg() -> u32 {
         static MSG: OnceLock<u32> = OnceLock::new();
         // SAFETY: a constant, NUL-terminated name.
-        *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(w!("ytm-rs mini player restore")) })
+        *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(w!("Music Room mini player restore")) })
     }
 
     pub fn init(hwnd: *mut std::ffi::c_void) {
@@ -2368,7 +2368,7 @@ mod tests {
 
     #[test]
     fn a_profile_without_a_saved_style_uses_the_strip() {
-        let dir = std::env::temp_dir().join(format!("ytm-rs-pill-default-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("music-room-pill-default-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert!(!pill_saved(&dir));

@@ -523,8 +523,8 @@ pub struct App {
     /// The Moods & genres category last opened.
     mood: Option<crate::ytm::MoodPage>,
     search: Option<SearchResults>,
-    /// The search tab picked (YT Music, Library, Uploads) and the search it was picked on:
-    /// another search starts on YT Music.
+    /// The search tab picked (Music Room, Library, Uploads) and the search it was picked on:
+    /// another search starts on Music Room.
     search_scope: (String, Scope),
     /// Library and Uploads results for the search shown, each loaded when its tab is first picked.
     scoped: Vec<SearchResults>,
@@ -695,7 +695,7 @@ pub struct App {
     theme_id: String,
     /// Preset whose chrome (glass, corner radius) is installed in the egui style.
     chrome_applied: Option<String>,
-    /// Light or dark pages (the ytm-rs theme's; see `light_pages`).
+    /// Light or dark pages (the music-room theme's; see `light_pages`).
     appearance: theme::Appearance,
     /// The theme's accent colour, the system's or the listener's own.
     accent_source: AccentSource,
@@ -1168,7 +1168,7 @@ impl App {
             disable_rtss,
             app_icon,
             tray: None,
-            window_title: "YT Music".to_owned(),
+            window_title: "Music Room".to_owned(),
             song_notifications: get("song_notifications").is_some_and(|v| v == "1"),
             notifier: None,
             notified: None,

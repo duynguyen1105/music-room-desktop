@@ -239,8 +239,8 @@ fn persist_queue(st: &State) {
 
 fn metadata(l: &Listen) -> Value {
     let mut info = json!({
-        "media_player": "ytm-rs",
-        "submission_client": "ytm-rs",
+        "media_player": "Music Room",
+        "submission_client": "music-room",
         "submission_client_version": env!("CARGO_PKG_VERSION"),
         "music_service": "music.youtube.com",
         "music_service_name": "YouTube Music",

@@ -127,7 +127,7 @@ settings-0-db = 0 dB
 ## Playback speed
 
 settings-playback-speed = Tốc độ phát lại
-settings-playback-speed-desc = Phát bài hát nhanh hơn hoặc chậm hơn, cũng từ một nút trên thanh trình phát. Âm thanh nhanh hơn sẽ cao hơn và thấp hơn chậm hơn, giống như một bản ghi âm. Lời bài hát ở lại trong thời gian. Quay lại 1× mỗi lần ytm-rs khởi động.
+settings-playback-speed-desc = Phát bài hát nhanh hơn hoặc chậm hơn, cũng từ một nút trên thanh trình phát. Âm thanh nhanh hơn sẽ cao hơn và thấp hơn chậm hơn, giống như một bản ghi âm. Lời bài hát ở lại trong thời gian. Quay lại 1× mỗi lần Music Room khởi động.
 settings-speed = Tốc độ
 settings-keep-pitch = Giữ cao độ
 settings-keep-pitch-desc = Nhanh hơn hoặc chậm hơn mà không cao giọng hay trầm hơn. Tắt thì cao độ đổi theo tốc độ, như đĩa than.
@@ -274,19 +274,15 @@ settings-keep-on-top-wayland-restart-desc = Cửa sổ thay đổi từ lần kh
 
 ## App icon
 
-settings-app-icon-note-linux = Thay đổi biểu tượng trong menu ứng dụng, trên cửa sổ và trong khay
-settings-app-icon-note = Thay đổi biểu tượng trên cửa sổ, thanh tác vụ, khay và menu Bắt đầu
 settings-app-icon = Biểu tượng ứng dụng
 settings-preview = Xem trước
-settings-preview-desc = Nó trông như thế nào trên thanh tác vụ và trong khay.
-settings-app-icon-named = Biểu tượng ứng dụng: { $name }
 
 ## Connections
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Cho phép plugin Stream Deck trên máy tính này điều khiển quá trình phát lại.
 settings-lastfm-connected = Ghi lại những gì bạn chơi vào hồ sơ của { $name }.
-settings-lastfm-allow = Cho phép ytm-rs trên trang Last.fm đã mở trong trình duyệt của bạn.
+settings-lastfm-allow = Cho phép Music Room trên trang Last.fm đã mở trong trình duyệt của bạn.
 settings-lastfm-desc = Ghi nhanh nội dung bạn chơi vào hồ sơ Last.fm của bạn.
 settings-disconnect = Ngắt kết nối
 settings-connect = Kết nối
@@ -327,7 +323,7 @@ settings-song-notifications-unavailable = Cần ứng dụng đã cài đặt: W
 settings-song-notifications = Thông báo bài hát
 settings-close-to-tray-restart-desc = Trên Wayland, cửa sổ chỉ có thể ẩn trong khay và quay lại sau khi khởi động lại. Cho đến lúc đó × giảm thiểu nó.
 settings-title-bar = Thanh tiêu đề
-settings-title-bar-desc = Ai vẽ thanh tiêu đề và các nút của cửa sổ. Tự động sử dụng ytm-rs trong đó máy tính để bàn không vẽ gì (GNOME trên Wayland).
+settings-title-bar-desc = Ai vẽ thanh tiêu đề và các nút của cửa sổ. Tự động sử dụng Music Room trong đó máy tính để bàn không vẽ gì (GNOME trên Wayland).
 settings-title-bar-restart-desc = Thanh tiêu đề thay đổi kể từ lần bắt đầu tiếp theo.
 settings-collapse-sidebar = Thu gọn thanh bên
 settings-collapse-sidebar-desc = Chỉ hiển thị các biểu tượng trong thanh bên, dành cho các cửa sổ hẹp. Nút menu ở trên cùng của nó cũng làm như vậy.
@@ -379,11 +375,11 @@ settings-proxy = Ủy nhiệm
 settings-proxy-use-system = Dùng cài đặt Windows
 settings-proxy-use-system-system = Dùng cài đặt hệ thống
 settings-proxy-off = Không proxy
-settings-proxy-desc = Gửi mọi thứ ytm-rs tìm nạp thông qua proxy: bài hát, lời bài hát, đăng nhập và Nghe cùng nhau.
+settings-proxy-desc = Gửi mọi thứ Music Room tìm nạp thông qua proxy: bài hát, lời bài hát, đăng nhập và Nghe cùng nhau.
 settings-proxy-windows-uses = Windows được đặt để sử dụng { $proxy }.
-settings-proxy-windows-none = Windows không được đặt để sử dụng proxy, vì vậy ytm-rs kết nối trực tiếp.
+settings-proxy-windows-none = Windows không được đặt để sử dụng proxy, vì vậy Music Room kết nối trực tiếp.
 settings-proxy-environment-sets = Bộ môi trường { $proxy }.
-settings-proxy-environment-none = Không có HTTPS_PROXY hoặc ALL_PROXY nào được đặt, vì vậy ytm-rs kết nối trực tiếp.
+settings-proxy-environment-none = Không có HTTPS_PROXY hoặc ALL_PROXY nào được đặt, vì vậy Music Room kết nối trực tiếp.
 settings-windows-proxy = Proxy Windows
 settings-system-proxy = Proxy hệ thống
 settings-proxy-address = Địa chỉ proxy
@@ -443,7 +439,7 @@ settings-updates-dev-build = Các bản cập nhật chỉ hoạt động trong 
 settings-checking-for-updates = Đang kiểm tra cập nhật…
 settings-up-to-date = Bạn đang sử dụng phiên bản mới nhất ({ $version }).
 settings-update-downloading = Đang tải xuống { $version }… { $percent }%
-settings-update-ready = Phiên bản { $version } đã sẵn sàng. Nó cài đặt khi bạn đóng ytm-rs.
+settings-update-ready = Phiên bản { $version } đã sẵn sàng. Nó cài đặt khi bạn đóng Music Room.
 settings-update-available = Phiên bản { $version } đã ra mắt. { $step }
 settings-update-failed = Không thể kiểm tra các bản cập nhật: { $error }
 settings-update-rate-limited = GitHub đang giới hạn việc kiểm tra bản cập nhật từ mạng của bạn. Hãy thử lại sau { $minutes } phút.
@@ -459,7 +455,7 @@ settings-restart-to-update = Khởi động lại để cập nhật
 settings-download = Tải xuống
 settings-check-now = Kiểm tra ngay
 settings-another-copy = Một bản khác
-settings-another-copy-desc = ytm-rs cũng được cài đặt từ { $kind }. Để xóa bản sao đó, hãy chạy { $cmd }
+settings-another-copy-desc = Music Room cũng được cài đặt từ { $kind }. Để xóa bản sao đó, hãy chạy { $cmd }
 settings-whats-new = Có gì mới
 settings-whats-new-in = { $version } có gì mới
 

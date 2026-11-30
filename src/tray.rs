@@ -115,7 +115,7 @@ impl Tray {
         }
     }
 
-    /// Say "Hide YT Music" while the window is on screen, else "Show YT Music".
+    /// Say "Hide Music Room" while the window is on screen, else "Show Music Room".
     pub fn set_shown(&mut self, shown: bool) {
         if shown == self.shown {
             return;
@@ -158,11 +158,11 @@ impl Icon {
     }
 }
 
-/// "YT Music", with the song under it. Windows cuts a tooltip off at 127 characters
+/// "Music Room", with the song under it. Windows cuts a tooltip off at 127 characters
 /// (UTF-16 ones), so a long one ends in "…" there instead.
 fn tooltip(song: Option<&str>) -> String {
-    let Some(song) = song else { return "YT Music".to_owned() };
-    cut(&format!("YT Music\n{song}"), 127, |g| g.encode_utf16().count())
+    let Some(song) = song else { return "Music Room".to_owned() };
+    cut(&format!("Music Room\n{song}"), 127, |g| g.encode_utf16().count())
 }
 
 /// The song line at the top of the menu. The menu is as wide as its widest item, so a
@@ -221,7 +221,7 @@ fn build(png: image::RgbaImage) -> anyhow::Result<Icon> {
     #[allow(unused_mut)]
     let mut builder = TrayIconBuilder::new()
         .with_icon(tray_icon::Icon::from_rgba(png.into_raw(), w, h)?)
-        .with_tooltip("YT Music")
+        .with_tooltip("Music Room")
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false);
     #[cfg(target_os = "linux")]
@@ -382,8 +382,8 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_flatpak_keeps_its_icon_in_its_own_runtime_folder() {
-        let dir = flatpak_icon_dir(Some("/run/user/1000".into()), Some("io.github.grapedjuice.ytm-rs".into()));
-        assert_eq!(dir.as_deref(), Some(std::path::Path::new("/run/user/1000/app/io.github.grapedjuice.ytm-rs/tray-icon")));
+        let dir = flatpak_icon_dir(Some("/run/user/1000".into()), Some("io.github.duynguyen1105.music-room".into()));
+        assert_eq!(dir.as_deref(), Some(std::path::Path::new("/run/user/1000/app/io.github.duynguyen1105.music-room/tray-icon")));
         // Without either, the library's own default.
         assert!(flatpak_icon_dir(None, Some("x".into())).is_none());
         assert!(flatpak_icon_dir(Some("/run/user/1000".into()), Some("".into())).is_none());
@@ -391,15 +391,15 @@ mod tests {
 
     #[test]
     fn tooltip_fits_windows() {
-        assert_eq!(tooltip(None), "YT Music");
-        assert_eq!(tooltip(Some("Song — Artist")), "YT Music\nSong — Artist");
+        assert_eq!(tooltip(None), "Music Room");
+        assert_eq!(tooltip(Some("Song — Artist")), "Music Room\nSong — Artist");
         // Just fits: left as it is.
-        let fits = "a".repeat(127 - 9);
-        assert_eq!(tooltip(Some(&fits)), format!("YT Music\n{fits}"));
-        assert_eq!(tooltip(Some(&"a".repeat(200))), format!("YT Music\n{}…", "a".repeat(117)));
+        let fits = "a".repeat(127 - 11);
+        assert_eq!(tooltip(Some(&fits)), format!("Music Room\n{fits}"));
+        assert_eq!(tooltip(Some(&"a".repeat(200))), format!("Music Room\n{}…", "a".repeat(115)));
         // Cut between characters, never inside one (an emoji is two UTF-16 ones).
         let emoji = tooltip(Some(&"😀".repeat(100)));
-        assert_eq!(emoji, format!("YT Music\n{}…", "😀".repeat(58)));
+        assert_eq!(emoji, format!("Music Room\n{}…", "😀".repeat(57)));
         assert!(emoji.encode_utf16().count() <= 127);
     }
 

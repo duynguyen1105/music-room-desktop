@@ -454,6 +454,26 @@ pub fn sidebar_collapse(app: &App, ctx: &egui::Context) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// The app's icon, the web page's cassette (its `public/favicon.svg`, 64 units square),
+/// drawn into `r`.
+fn cassette(ui: &Ui, r: Rect) {
+    let s = r.width() / 64.0;
+    let at = |x: f32, y: f32| r.min + vec2(x, y) * s;
+    let rect = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(at(x, y), vec2(w, h) * s);
+    let (ink, paper) = (Color32::from_rgb(0x0f, 0x0d, 0x0b), Color32::from_rgb(0xef, 0xe6, 0xd4));
+    let p = ui.painter();
+    p.rect_filled(r, 14.0 * s, ink);
+    p.rect_filled(rect(6.0, 14.0, 52.0, 36.0), 6.0 * s, Color32::from_rgb(0xff, 0xb5, 0x47));
+    p.rect_filled(rect(11.0, 18.0, 42.0, 17.0), 3.0 * s, paper);
+    p.rect_filled(rect(11.0, 31.0, 42.0, 4.0), 0.0, Color32::from_rgb(0xff, 0x5a, 0x3c));
+    p.rect_filled(rect(17.0, 21.0, 30.0, 9.0), 4.5 * s, ink);
+    for x in [23.0, 41.0] {
+        p.circle_filled(at(x, 25.5), 3.2 * s, paper);
+        p.circle_filled(at(x, 25.5), 1.1 * s, ink);
+    }
+    p.add(egui::Shape::convex_polygon(vec![at(20.0, 50.0), at(23.0, 43.0), at(41.0, 43.0), at(44.0, 50.0)], ink, egui::Stroke::NONE));
+}
+
 /// Whether the top bar starts with the theme's name for the app. Only beside the rail: the
 /// open sidebar has the name at its top already, right next to it (#414). And not in a
 /// narrow row, which needs the room for the search box and the account button.
@@ -511,13 +531,11 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         ui.add_space(8.0);
         ui.multiply_opacity(a);
         let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-        ui.painter().circle_filled(r.center(), 16.0, theme::RED);
-        ui.painter().circle_stroke(r.center(), 9.5, egui::Stroke::new(1.6, Color32::WHITE));
-        widgets::play_triangle(ui, r.center() + vec2(0.5, 0.0), 4.6, Color32::WHITE);
+        cassette(ui, r);
         ui.add_space(8.0);
         let logo = app.look().app.top_bar.clone();
         let text_r = if logo.logo_text.is_empty() {
-            ui.label(egui::RichText::new("Music").font(theme::bold(22.0)).color(theme::text())).rect
+            ui.label(egui::RichText::new("Music Room").font(theme::bold(22.0)).color(theme::text())).rect
         } else {
             logo_name(ui, &logo, app.accent_color())
         };
@@ -793,7 +811,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             icon_at(ui, pos2(rect.left() + icon_x, rect.center().y), icon::SPARKLES, 18.0, theme::text());
             if a > 0.0 {
                 ui.painter().text(pos2(rect.left() + 46.0, rect.top() + 17.0), Align2::LEFT_CENTER, title, theme::semibold(13.5), theme::with_alpha(theme::text(), a));
-                ui.painter().text(pos2(rect.left() + 46.0, rect.top() + 35.0), Align2::LEFT_CENTER, format!("ytm-rs {v}"), theme::regular(12.0), theme::with_alpha(theme::text(), 0.75 * a));
+                ui.painter().text(pos2(rect.left() + 46.0, rect.top() + 35.0), Align2::LEFT_CENTER, format!("Music Room {v}"), theme::regular(12.0), theme::with_alpha(theme::text(), 0.75 * a));
             }
             if resp.clicked() && available {
                 app.notes_dialog = Some(super::notes::NotesDialog { version: v.clone(), ready: true });

@@ -16,13 +16,13 @@
     in
     {
       packages = forAllSystems (system: {
-        ytm-rs = (pkgs system).callPackage ./linux/package.nix { };
-        default = self.packages.${system}.ytm-rs;
+        music-room = (pkgs system).callPackage ./linux/package.nix { };
+        default = self.packages.${system}.music-room;
       });
       apps = forAllSystems (system: {
         default = {
           type = "app";
-          program = "${self.packages.${system}.default}/bin/ytm-rs";
+          program = "${self.packages.${system}.default}/bin/music-room";
         };
       });
       devShells = forAllSystems (system: {

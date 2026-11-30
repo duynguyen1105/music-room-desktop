@@ -90,7 +90,7 @@ mod imp {
     use windows::core::{HSTRING, PCWSTR};
 
     const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const NAME: &str = "ytm-rs";
+    const NAME: &str = "music-room";
 
     pub fn set(on: bool, exe: &Path) -> anyhow::Result<()> {
         let (key, name) = (HSTRING::from(KEY), HSTRING::from(NAME));
@@ -118,7 +118,7 @@ mod imp {
             .filter(|p| p.is_absolute())
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
             .ok_or_else(|| anyhow::anyhow!("no home folder"))?;
-        super::write_or_remove(&config.join("autostart").join("ytm-rs.desktop"), on.then(|| super::desktop_entry(exe)))
+        super::write_or_remove(&config.join("autostart").join("music-room.desktop"), on.then(|| super::desktop_entry(exe)))
     }
 }
 
@@ -128,7 +128,7 @@ mod imp {
 
     pub fn set(on: bool, exe: &Path) -> anyhow::Result<()> {
         let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| anyhow::anyhow!("no home folder"))?;
-        let file = home.join("Library/LaunchAgents/io.github.grapedjuice.ytm-rs.plist");
+        let file = home.join("Library/LaunchAgents/io.github.duynguyen1105.music-room.plist");
         let args = match crate::update::bundle_of(exe) {
             // Unmoved out of quarantine, it runs from a random copy that's gone next time.
             Some(app) if on && app.to_string_lossy().contains("/AppTranslocation/") => {
@@ -195,7 +195,7 @@ fn desktop_entry(exe: &Path) -> String {
         quoted.push(c);
     }
     let quoted = quoted.replace('\\', "\\\\");
-    format!("[Desktop Entry]\nType=Application\nName=YT Music\nIcon=ytm-rs\nExec=\"{quoted}\" {FLAG}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n")
+    format!("[Desktop Entry]\nType=Application\nName=Music Room\nIcon=music-room\nExec=\"{quoted}\" {FLAG}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n")
 }
 
 /// The launch agent: run at sign-in, once.
@@ -209,7 +209,7 @@ fn launch_agent(args: &[String]) -> String {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
          <plist version=\"1.0\">\n<dict>\n\
-         \t<key>Label</key>\n\t<string>io.github.grapedjuice.ytm-rs</string>\n\
+         \t<key>Label</key>\n\t<string>io.github.duynguyen1105.music-room</string>\n\
          \t<key>ProgramArguments</key>\n\t<array>\n{args}\t</array>\n\
          \t<key>RunAtLoad</key>\n\t<true/>\n\
          </dict>\n</plist>\n"
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn the_command_line_quotes_the_path() {
-        assert_eq!(command_line(Path::new(r"C:\Program Files\ytm-rs\ytm-rs.exe")), r#""C:\Program Files\ytm-rs\ytm-rs.exe" --autostart"#);
+        assert_eq!(command_line(Path::new(r"C:\Program Files\music-room\music-room.exe")), r#""C:\Program Files\music-room\music-room.exe" --autostart"#);
     }
 
     #[test]
@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn an_entry_is_written_and_removed() {
         let dir = std::env::temp_dir().join(format!("ytm-autostart-{}", std::process::id()));
-        let file = dir.join("autostart/ytm-rs.desktop");
+        let file = dir.join("autostart/music-room.desktop");
         write_or_remove(&file, Some("x".into())).unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "x");
         write_or_remove(&file, None).unwrap();

@@ -1037,7 +1037,7 @@ fn search_more(app: &mut App, q: &str, scope: Scope, section: SearchSection) {
     }
 }
 
-/// YT Music, Library and Uploads over a search's results, as on music.youtube.com: all of
+/// Music Room, Library and Uploads over a search's results, as on music.youtube.com: all of
 /// YouTube Music, or only what's in your library or what you uploaded. Like the library's
 /// tabs they swap in place, and the one shown refreshes.
 fn scope_tabs(app: &mut App, ui: &mut Ui, q: &str) {
@@ -1046,7 +1046,7 @@ fn scope_tabs(app: &mut App, ui: &mut Ui, q: &str) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 10.0;
-        for (scope, label) in [(Scope::Everywhere, "YT Music"), (Scope::Library, crate::tr!("nav-library")), (Scope::Uploads, crate::tr!("nav-uploads"))] {
+        for (scope, label) in [(Scope::Everywhere, "Music Room"), (Scope::Library, crate::tr!("nav-library")), (Scope::Uploads, crate::tr!("nav-uploads"))] {
             if chip(ui, label, scope == shown).clicked() {
                 picked = Some(scope);
             }
@@ -1736,7 +1736,6 @@ pub(super) enum SettingsTab {
     Themes,
     Appearance,
     Mini,
-    AppIcon,
     #[default]
     Account,
     Connections,
@@ -1762,7 +1761,6 @@ mod tab_icons {
     pub const SHIELD: &str = "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z";
     pub const PALETTE: &str = "M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2zM13 6.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0M17 10.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0M8 7.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0M6 12.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0";
     pub const PAINTBRUSH: &str = "M14.622 17.897l-10.68-2.913M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0zM9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15";
-    pub const IMAGE: &str = "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0M21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21";
     pub const GAMEPAD: &str = "M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z";
     pub const KEYBOARD: &str = "M10 8h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z";
     pub const WRENCH: &str = "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z";
@@ -1771,7 +1769,7 @@ mod tab_icons {
 
 impl SettingsTab {
     /// In the order they're listed.
-    pub(super) const ALL: [Self; 18] = [
+    pub(super) const ALL: [Self; 17] = [
         Self::Playback,
         Self::Sound,
         Self::Equalizer,
@@ -1781,7 +1779,6 @@ impl SettingsTab {
         Self::Themes,
         Self::Appearance,
         Self::Mini,
-        Self::AppIcon,
         Self::Account,
         Self::Connections,
         Self::Discord,
@@ -1797,7 +1794,7 @@ impl SettingsTab {
         use SettingsTab::*;
         [
             (tr!("settings-group-listening"), &[Playback, Sound, Equalizer, Lyrics, Videos, Content]),
-            (tr!("settings-group-look"), &[Themes, Appearance, Mini, AppIcon]),
+            (tr!("settings-group-look"), &[Themes, Appearance, Mini]),
             (tr!("settings-group-accounts"), &[Account, Connections, Discord]),
             (tr!("settings-group-app"), &[General, Downloads, Shortcuts, Advanced, About]),
         ]
@@ -1814,7 +1811,6 @@ impl SettingsTab {
             Self::Themes => tr!("settings-themes"),
             Self::Appearance => tr!("settings-appearance"),
             Self::Mini => tr!("settings-mini-player"),
-            Self::AppIcon => tr!("settings-app-icon"),
             Self::Account => tr!("settings-account"),
             Self::Connections => tr!("settings-connections"),
             // A name, as its own section has it.
@@ -1839,7 +1835,6 @@ impl SettingsTab {
             Self::Themes => Path(tab_icons::PALETTE),
             Self::Appearance => Path(tab_icons::PAINTBRUSH),
             Self::Mini => Glyph(icon::PICTURE_IN_PICTURE),
-            Self::AppIcon => Path(tab_icons::IMAGE),
             Self::Account => Glyph(icon::CIRCLE_USER),
             Self::Connections => Glyph(icon::LINK),
             Self::Discord => Path(tab_icons::GAMEPAD),
@@ -2168,7 +2163,6 @@ fn settings_tab(app: &mut App, ui: &mut Ui, tab: SettingsTab) {
         SettingsTab::Themes => settings_themes(app, ui),
         SettingsTab::Appearance => settings_appearance(app, ui),
         SettingsTab::Mini => settings_mini(app, ui),
-        SettingsTab::AppIcon => settings_app_icon(app, ui),
         SettingsTab::Account => settings_account(app, ui),
         SettingsTab::Connections => {
             settings_connections(app, ui);
@@ -3444,27 +3438,6 @@ fn settings_backdrop(app: &mut App, ui: &mut Ui) {
     }
 }
 
-/// Settings › App icon.
-fn settings_app_icon(app: &mut App, ui: &mut Ui) {
-    // Linux desktops take the icon from the app's menu entry.
-    let (what, more) = if cfg!(target_os = "linux") {
-        (tr!("settings-app-icon-note-linux"), "")
-    } else {
-        (tr!("settings-app-icon-note"), " A pinned taskbar icon can take a moment to catch up.")
-    };
-    settings_section(ui, tr!("settings-app-icon"), Some(crate::appicon::get(app.app_icon).name()), Some(&format!("{what}.{more}")), |ui| {
-        if filter_show(ui, what) {
-            ui.add_space(14.0);
-            app_icons(app, ui);
-            ui.add_space(14.0);
-        }
-        divider(ui);
-        setting_row(ui, tr!("settings-preview"), Some(tr!("settings-preview-desc")), |ui| {
-            icon_preview(ui, crate::appicon::get(app.app_icon));
-        });
-    });
-}
-
 /// Settings › Connections, above Discord's sections (`presence::settings`).
 fn settings_connections(app: &mut App, ui: &mut Ui) {
     let mut remote_enabled = app.remote_enabled;
@@ -3697,12 +3670,12 @@ fn settings_about(app: &mut App, ui: &mut Ui) {
     settings_section(ui, tr!("settings-about"), None, None, |ui| {
         // Text can't be selected in the app: the version for a bug report is copied
         // with the button, or a double-click on the row.
-        // The bare version, as the bug report's "ytm-rs version" field wants it.
+        // The bare version, as the bug report's "music-room version" field wants it.
         let version = crate::update::build_version();
         // The row only senses hover, so it's no extra Tab stop: the pill is the one for
         // the keyboard and screen readers.
         let (mut copy, mut on_pill) = (false, false);
-        let row = setting_row_response(ui, &format!("ytm-rs {version}"), Some(tr!("settings-about-tagline")), 210.0, |ui| {
+        let row = setting_row_response(ui, &format!("Music Room {version}"), Some(tr!("settings-about-tagline")), 210.0, |ui| {
             let p = pill(ui, tr!("settings-copy"), Some(icon::COPY), false);
             (copy, on_pill) = (p.clicked(), p.contains_pointer());
         });
@@ -3757,8 +3730,15 @@ fn settings_sign_off(app: &mut App, ui: &mut Ui) {
     ui.add_space(40.0);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 96.0), Sense::hover());
     icon_at(ui, crate::appicon::get(app.app_icon), Rect::from_center_size(pos2(rect.center().x, rect.top() + 22.0), vec2(44.0, 44.0)));
-    ui.painter().text(pos2(rect.center().x, rect.top() + 58.0), Align2::CENTER_CENTER, "ytm-rs", theme::bold(17.0), theme::text());
+    ui.painter().text(pos2(rect.center().x, rect.top() + 58.0), Align2::CENTER_CENTER, "Music Room", theme::bold(17.0), theme::text());
     ui.painter().text(pos2(rect.center().x, rect.top() + 82.0), Align2::CENTER_CENTER, text, theme::regular(13.0), theme::text_dim());
+}
+
+/// Paint `v` into `rect`, from the ICO entry that fits its size in physical pixels.
+fn icon_at(ui: &Ui, v: &crate::appicon::Variant, rect: Rect) {
+    let px = (rect.width() * ui.ctx().pixels_per_point()).ceil() as u32;
+    let png = v.png(px);
+    egui::Image::from_bytes(format!("bytes://app-icon/{}-{}.png", v.id, png.len()), png).paint_at(ui, rect);
 }
 
 /// Settings › Network: the stream fallback, proxy, and connection test.
@@ -3896,76 +3876,6 @@ fn network(app: &mut App, ui: &mut Ui) {
             });
         }
     });
-}
-
-/// The icon picker: a tile per icon in even rows, five across (two when that's too tight).
-fn app_icons(app: &mut App, ui: &mut Ui) {
-    let gap = 12.0;
-    let avail = ui.available_width();
-    let cols = if avail + gap >= 5.0 * (92.0 + gap) { 5.0 } else { 2.0 };
-    let w = ((avail + gap) / cols - gap).floor();
-    let mut picked = None;
-    ui.scope(|ui| {
-        ui.spacing_mut().item_spacing = vec2(gap, gap);
-        ui.horizontal_wrapped(|ui| {
-            for v in crate::appicon::ALL {
-                if app_icon_tile(ui, v, w, app.app_icon == v.id, app.accent_color()).clicked() {
-                    picked = Some(v.id);
-                }
-            }
-        });
-    });
-    if let Some(id) = picked {
-        app.set_app_icon(ui.ctx(), id);
-    }
-}
-
-fn app_icon_tile(ui: &mut Ui, v: &crate::appicon::Variant, w: f32, selected: bool, accent: Color32) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 112.0), Sense::click());
-    let resp = named(resp, &tr!("settings-app-icon-named", name = v.name())).on_hover_cursor(egui::CursorIcon::PointingHand);
-    if !ui.is_rect_visible(rect) {
-        return resp;
-    }
-    let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.15);
-    let s = theme::anim_bool(ui.ctx(), resp.id.with("s"), selected, 0.2);
-    let painter = ui.painter();
-    painter.rect_filled(rect, 12.0, theme::glass(0.03 + 0.04 * h).lerp_to_gamma(theme::with_alpha(accent, 0.14), s));
-    let ring = theme::glass(0.06).lerp_to_gamma(accent, s);
-    painter.rect_stroke(rect, 12.0, egui::Stroke::new(2.0, ring), egui::StrokeKind::Inside);
-    icon_at(ui, v, Rect::from_center_size(pos2(rect.center().x, rect.top() + 46.0), Vec2::splat(56.0)));
-    // Narrow tiles get a smaller label so "YouTube Music" still fits.
-    let font = theme::semibold(if w >= 108.0 { 13.0 } else { 12.0 });
-    let label = widgets::galley(ui, v.name(), font.clone(), theme::text(), w - 8.0);
-    widgets::text_at(ui, pos2(rect.center().x - label.size().x / 2.0, rect.top() + 84.0), v.name(), font, theme::text(), w - 8.0);
-    resp
-}
-
-/// The chosen icon on a dark taskbar, as a running app (24 px) and in the tray (16 px).
-fn icon_preview(ui: &mut Ui, v: &crate::appicon::Variant) {
-    let (rect, _) = ui.allocate_exact_size(vec2(236.0, 48.0), Sense::hover());
-    let rect = Rect::from_min_size(pos2(ui.max_rect().right() - 236.0, rect.top()), rect.size());
-    let painter = ui.painter();
-    painter.rect(rect, 10.0, Color32::from_rgb(28, 28, 28), egui::Stroke::new(1.0, Color32::from_white_alpha(18)), egui::StrokeKind::Inside);
-    let mut x = rect.left() + 12.0;
-    for c in [Color32::from_rgb(58, 123, 213), Color32::from_rgb(242, 179, 61)] {
-        painter.rect_filled(Rect::from_center_size(pos2(x + 18.0, rect.center().y), Vec2::splat(20.0)), 4.0, c);
-        x += 42.0;
-    }
-    let app = Rect::from_center_size(pos2(x + 20.0, rect.center().y), Vec2::splat(40.0));
-    painter.rect_filled(app, 6.0, Color32::from_white_alpha(18));
-    icon_at(ui, v, Rect::from_center_size(app.center() - vec2(0.0, 3.0), Vec2::splat(24.0)));
-    painter.rect_filled(Rect::from_center_size(pos2(app.center().x, app.bottom() - 5.0), vec2(14.0, 3.0)), 2.0, Color32::from_rgb(108, 180, 255));
-    x = app.right() + 10.0;
-    painter.vline(x, Rect::from_center_size(rect.center(), vec2(1.0, 24.0)).y_range(), egui::Stroke::new(1.0, Color32::from_white_alpha(30)));
-    icon_at(ui, v, Rect::from_center_size(pos2(x + 20.0, rect.center().y), Vec2::splat(16.0)));
-    painter.text(pos2(x + 38.0, rect.center().y), Align2::LEFT_CENTER, "9:41 PM", theme::regular(12.0), Color32::from_gray(230));
-}
-
-/// Paint `v` into `rect`, from the ICO entry that fits its size in physical pixels.
-fn icon_at(ui: &Ui, v: &crate::appicon::Variant, rect: Rect) {
-    let px = (rect.width() * ui.ctx().pixels_per_point()).ceil() as u32;
-    let png = v.png(px);
-    egui::Image::from_bytes(format!("bytes://app-icon/{}-{}.png", v.id, png.len()), png).paint_at(ui, rect);
 }
 
 /// The font setting: the theme's own, a bundled face, or one installed on this PC.

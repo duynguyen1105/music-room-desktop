@@ -24,32 +24,32 @@ arch=$(uname -m)
 mkdir -p "$out"
 work=$(mktemp -d "$out/.appimage.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-app=$work/ytm-rs.AppDir
+app=$work/music-room.AppDir
 
-install -Dm755 "$bin" "$app/usr/lib/ytm-rs/ytm-rs"
-install -Dm644 "$root/LICENSE" "$app/usr/share/licenses/ytm-rs/LICENSE"
-install -Dm644 "$root/linux/LICENSE-openssl.txt" "$app/usr/share/licenses/ytm-rs/LICENSE-openssl.txt"
+install -Dm755 "$bin" "$app/usr/lib/music-room/music-room"
+install -Dm644 "$root/LICENSE" "$app/usr/share/licenses/music-room/LICENSE"
+install -Dm644 "$root/linux/LICENSE-openssl.txt" "$app/usr/share/licenses/music-room/LICENSE-openssl.txt"
 {
     echo "The AppImage runtime in front of this image is type2-runtime $APPIMAGE_RUNTIME_TAG. It statically"
     echo "links libfuse (LGPL-2.1); its source, patches and build scripts are at"
     echo "https://github.com/AppImage/type2-runtime/tree/$APPIMAGE_RUNTIME_TAG"
     echo
     cat "$APPIMAGE_RUNTIME_LICENSE"
-} > "$app/usr/share/licenses/ytm-rs/runtime.txt"
-echo "Run from the AppImage. This file has ytm-rs update by replacing the AppImage file it was started from." > "$app/usr/lib/ytm-rs/appimage.txt"
+} > "$app/usr/share/licenses/music-room/runtime.txt"
+echo "Run from the AppImage. This file has music-room update by replacing the AppImage file it was started from." > "$app/usr/lib/music-room/appimage.txt"
 # The AppImage starts AppRun; the app beside its marker, wherever the image is mounted.
 cat > "$app/AppRun" <<'EOF'
 #!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
-exec "$here/usr/lib/ytm-rs/ytm-rs" "$@"
+exec "$here/usr/lib/music-room/music-room" "$@"
 EOF
 chmod 755 "$app/AppRun"
 # appimagetool takes the menu entry and icon from the top of the AppDir.
-install -Dm644 "$root/linux/ytm-rs.desktop" "$app/ytm-rs.desktop"
-install -Dm644 "$root/assets/icon/icon.png" "$app/ytm-rs.png"
-install -Dm644 "$root/assets/icon/icon.png" "$app/usr/share/icons/hicolor/256x256/apps/ytm-rs.png"
+install -Dm644 "$root/linux/music-room.desktop" "$app/music-room.desktop"
+install -Dm644 "$root/assets/icon/icon.png" "$app/music-room.png"
+install -Dm644 "$root/assets/icon/icon.png" "$app/usr/share/icons/hicolor/256x256/apps/music-room.png"
 
-image="$out/ytm-rs-$version-linux-$arch.AppImage"
+image="$out/music-room-$version-linux-$arch.AppImage"
 # Unpacked rather than mounted: CI runners have no FUSE. Built aside, on the same disk,
 # and moved in, so a failed build leaves no half-written image to attach.
 APPIMAGE_EXTRACT_AND_RUN=1 ARCH=$arch "$APPIMAGETOOL" --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$app" "$work/image"

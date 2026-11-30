@@ -161,7 +161,7 @@ settings-0-db = 0 dB
 ## Playback speed
 
 settings-playback-speed = Playback speed
-settings-playback-speed-desc = Play songs faster or slower, or in another key, also from a button in the player bar. Lyrics stay in time. Back to normal each time ytm-rs starts.
+settings-playback-speed-desc = Play songs faster or slower, or in another key, also from a button in the player bar. Lyrics stay in time. Back to normal each time Music Room starts.
 settings-speed = Speed
 settings-keep-pitch = Keep the pitch
 settings-keep-pitch-desc = Faster or slower without sounding higher or lower. Off, the pitch changes with the speed, like a record.
@@ -315,28 +315,16 @@ settings-keep-on-top-wayland-restart-desc = The window changes from the next sta
 
 ## App icon
 
-settings-app-icon-note-linux = Changes the icon in the app menu, on the window and in the tray
-settings-app-icon-note = Changes the icon on the window, taskbar, tray and Start menu
 settings-app-icon = App icon
 settings-preview = Preview
-settings-preview-desc = How it looks on the taskbar and in the tray.
-settings-app-icon-named = App icon: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Classic
-settings-app-icon-smile-ring = Smile ring
-settings-app-icon-rust-gear = Rust gear
-settings-app-icon-waveform = Waveform
-settings-app-icon-record = Record
-settings-app-icon-lit-line = Lit line
-settings-app-icon-duet = Duet
-settings-app-icon-warp = Warp
+# The app icons' names. "Music Room" and "Fluent" stay as they are.
 
 ## Connections
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Let a Stream Deck plugin on this computer control playback.
 settings-lastfm-connected = Scrobbling what you play to { $name }'s profile.
-settings-lastfm-allow = Allow ytm-rs on the Last.fm page that opened in your browser.
+settings-lastfm-allow = Allow Music Room on the Last.fm page that opened in your browser.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm wasn't allowed in time
 settings-lastfm-desc = Scrobble what you play to your Last.fm profile.
@@ -393,7 +381,7 @@ settings-song-notifications-unavailable = Needs the installed app: Windows only 
 settings-song-notifications = Song notifications
 settings-close-to-tray-restart-desc = On Wayland the window can only hide in the tray and come back after a restart. Until then × minimizes it.
 settings-title-bar = Title bar
-settings-title-bar-desc = Who draws the window's title bar and buttons. Automatic uses ytm-rs's where the desktop draws none (GNOME on Wayland).
+settings-title-bar-desc = Who draws the window's title bar and buttons. Automatic uses Music Room's where the desktop draws none (GNOME on Wayland).
 settings-title-bar-restart-desc = The title bar changes from the next start.
 settings-collapse-sidebar = Collapse sidebar
 settings-collapse-sidebar-desc = Show only icons in the sidebar, for narrow windows. The menu button at its top does the same.
@@ -448,11 +436,11 @@ settings-proxy = Proxy
 settings-proxy-use-system = Use Windows settings
 settings-proxy-use-system-system = Use system settings
 settings-proxy-off = No proxy
-settings-proxy-desc = Send everything ytm-rs fetches through a proxy: songs, lyrics, sign-in and Listen together.
+settings-proxy-desc = Send everything Music Room fetches through a proxy: songs, lyrics, sign-in and Listen together.
 settings-proxy-windows-uses = Windows is set to use { $proxy }.
-settings-proxy-windows-none = Windows isn't set to use a proxy, so ytm-rs connects directly.
+settings-proxy-windows-none = Windows isn't set to use a proxy, so Music Room connects directly.
 settings-proxy-environment-sets = The environment sets { $proxy }.
-settings-proxy-environment-none = No HTTPS_PROXY or ALL_PROXY is set, so ytm-rs connects directly.
+settings-proxy-environment-none = No HTTPS_PROXY or ALL_PROXY is set, so Music Room connects directly.
 settings-windows-proxy = Windows proxy
 settings-system-proxy = System proxy
 settings-proxy-address = Proxy address
@@ -526,7 +514,7 @@ settings-updates-dev-build = Updates only work in the installed or portable app 
 settings-checking-for-updates = Checking for updates…
 settings-up-to-date = You're on the latest version ({ $version }).
 settings-update-downloading = Downloading { $version }… { $percent }%
-settings-update-ready = Version { $version } is ready. It installs when you close ytm-rs.
+settings-update-ready = Version { $version } is ready. It installs when you close Music Room.
 settings-update-available = Version { $version } is out. { $step }
 settings-update-failed = Couldn't check for updates: { $error }
 settings-update-rate-limited = { $minutes ->
@@ -545,7 +533,7 @@ settings-restart-to-update = Restart to update
 settings-download = Download
 settings-check-now = Check now
 settings-another-copy = Another copy
-settings-another-copy-desc = ytm-rs is also installed from { $kind }. To remove that copy, run { $cmd }
+settings-another-copy-desc = Music Room is also installed from { $kind }. To remove that copy, run { $cmd }
 # { $kind } above, for the copy from the .deb or from the Arch package (install.sh stays as it is).
 settings-another-copy-deb = the .deb
 settings-another-copy-arch = the Arch package
@@ -559,7 +547,7 @@ settings-copy = Copy
 settings-copy-version-tip = Double-click to copy the version
 settings-version-copied = Version copied
 settings-log-files = Log files
-settings-log-files-desc = This run's ytm-rs.log and the last run's ytm-rs.prev.log, to attach to a bug report.
+settings-log-files-desc = This run's Music Room.log and the last run's Music Room.prev.log, to attach to a bug report.
 settings-about-lyrics-sources = Better Lyrics API: Musixmatch, LRCLIB, QQ, KuGou and Better Lyrics TTML
 settings-about-themes-credit = Adapted from the Better Lyrics theme store; each card credits its creators
 settings-background = Background

@@ -127,7 +127,7 @@ settings-0-db = 0 dB
 ## Playback speed
 
 settings-playback-speed = Oynatma hızı
-settings-playback-speed-desc = Oynatıcı çubuğundaki bir düğmeyi kullanarak şarkıları daha hızlı veya daha yavaş çalın. Bir plak gibi, daha hızlı daha yüksek, daha yavaş ise daha alçak ses çıkarır. Şarkı sözleri, zamanın içinde kalıyor. ytm-rs her başlatıldığında 1×'e geri döner.
+settings-playback-speed-desc = Oynatıcı çubuğundaki bir düğmeyi kullanarak şarkıları daha hızlı veya daha yavaş çalın. Bir plak gibi, daha hızlı daha yüksek, daha yavaş ise daha alçak ses çıkarır. Şarkı sözleri, zamanın içinde kalıyor. Music Room her başlatıldığında 1×'e geri döner.
 settings-speed = Hız
 settings-keep-pitch = Perdeyi koru
 settings-keep-pitch-desc = Daha tiz veya daha pes olmadan hızlanır ya da yavaşlar. Kapalıyken perde hıza göre değişir, plak gibi.
@@ -274,19 +274,15 @@ settings-keep-on-top-wayland-restart-desc = Pencere bir sonraki başlangıçtan 
 
 ## App icon
 
-settings-app-icon-note-linux = Uygulama menüsündeki, penceredeki ve tepsideki simgeyi değiştirir
-settings-app-icon-note = Pencere, görev çubuğu, tepsi ve Başlat menüsündeki simgeyi değiştirir
 settings-app-icon = Uygulama simgesi
 settings-preview = Önizleme
-settings-preview-desc = Görev çubuğunda ve tepside nasıl göründüğü.
-settings-app-icon-named = Uygulama simgesi: { $name }
 
 ## Connections
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Bu bilgisayardaki bir Stream Deck eklentisinin oynatmayı kontrol etmesine izin verin.
 settings-lastfm-connected = Oynadığınız içerik { $name }'nin profiline aktarılıyor.
-settings-lastfm-allow = Tarayıcınızda açılan Last.fm sayfasında ytm-rs'ye izin verin.
+settings-lastfm-allow = Tarayıcınızda açılan Last.fm sayfasında Music Room'ye izin verin.
 settings-lastfm-desc = Oynattığınız şeyi Last.fm profilinize scrobble yapın.
 settings-disconnect = Bağlantıyı kes
 settings-connect = Bağlan
@@ -327,7 +323,7 @@ settings-song-notifications-unavailable = Yüklü uygulamaya ihtiyaç var: Windo
 settings-song-notifications = Şarkı bildirimleri
 settings-close-to-tray-restart-desc = Wayland'de pencere yalnızca tepside gizlenebilir ve yeniden başlatmanın ardından geri gelebilir. O zamana kadar × onu en aza indirir.
 settings-title-bar = Başlık çubuğu
-settings-title-bar-desc = Pencerenin başlık çubuğunu ve düğmelerini kim çizer? Otomatik, masaüstünün hiçbir şey çekmediği ytm-rs'leri kullanır (Wayland'de GNOME).
+settings-title-bar-desc = Pencerenin başlık çubuğunu ve düğmelerini kim çizer? Otomatik, masaüstünün hiçbir şey çekmediği Music Room'leri kullanır (Wayland'de GNOME).
 settings-title-bar-restart-desc = Başlık çubuğu bir sonraki başlangıçtan itibaren değişir.
 settings-collapse-sidebar = Kenar çubuğunu daralt
 settings-collapse-sidebar-desc = Dar pencereler için yalnızca kenar çubuğundaki simgeleri göster. Üstteki menü düğmesi de aynısını yapar.
@@ -379,11 +375,11 @@ settings-proxy = Vekil
 settings-proxy-use-system = Windows ayarlarını kullan
 settings-proxy-use-system-system = Sistem ayarlarını kullan
 settings-proxy-off = Proxy yok
-settings-proxy-desc = ytm-rs'nin getirdiği her şeyi bir proxy aracılığıyla gönderin: şarkılar, şarkı sözleri, oturum açma ve birlikte dinleme.
+settings-proxy-desc = Music Room'nin getirdiği her şeyi bir proxy aracılığıyla gönderin: şarkılar, şarkı sözleri, oturum açma ve birlikte dinleme.
 settings-proxy-windows-uses = Windows, { $proxy }'yi kullanacak şekilde ayarlandı.
-settings-proxy-windows-none = Windows proxy kullanacak şekilde ayarlanmadığından ytm-rs doğrudan bağlanır.
+settings-proxy-windows-none = Windows proxy kullanacak şekilde ayarlanmadığından Music Room doğrudan bağlanır.
 settings-proxy-environment-sets = Ortam { $proxy }'yi ayarlar.
-settings-proxy-environment-none = HTTPS_PROXY veya ALL_PROXY ayarlanmadığından ytm-rs doğrudan bağlanır.
+settings-proxy-environment-none = HTTPS_PROXY veya ALL_PROXY ayarlanmadığından Music Room doğrudan bağlanır.
 settings-windows-proxy = Windows proxy
 settings-system-proxy = Sistem proxy'si
 settings-proxy-address = Proxy adresi
@@ -443,7 +439,7 @@ settings-updates-dev-build = Güncellemeler yalnızca yüklü veya taşınabilir
 settings-checking-for-updates = Güncellemeler kontrol ediliyor…
 settings-up-to-date = En son sürümdesiniz ({ $version }).
 settings-update-downloading = { $version } indiriliyor… { $percent }%
-settings-update-ready = { $version } Sürümü hazır. ytm-rs'yi kapattığınızda yüklenir.
+settings-update-ready = { $version } Sürümü hazır. Music Room'yi kapattığınızda yüklenir.
 settings-update-available = { $version } Sürümü çıktı. { $step }
 settings-update-failed = Güncellemeler kontrol edilemedi: { $error }
 settings-update-rate-limited = GitHub ağınızdaki güncelleme denetimlerini sınırlıyor. { $minutes } dakika sonra yeniden deneyin.
@@ -459,7 +455,7 @@ settings-restart-to-update = Güncellemek için yeniden başlatın
 settings-download = İndir
 settings-check-now = Şimdi kontrol et
 settings-another-copy = Başka bir kopya
-settings-another-copy-desc = ytm-rs ayrıca { $kind }'den yüklenir. Bu kopyayı kaldırmak için { $cmd } komutunu çalıştırın
+settings-another-copy-desc = Music Room ayrıca { $kind }'den yüklenir. Bu kopyayı kaldırmak için { $cmd } komutunu çalıştırın
 settings-whats-new = Yenilikler
 settings-whats-new-in = { $version }'deki yenilikler
 

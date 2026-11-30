@@ -350,7 +350,7 @@ pub fn webm_to_ogg(webm: &[u8]) -> anyhow::Result<Vec<u8>> {
     const SERIAL: u32 = 0x7974_6d72;
     let mut w = PacketWriter::new(Vec::with_capacity(webm.len()));
     w.write_packet(head.into_vec(), SERIAL, PacketWriteEndInfo::EndPage, 0)?;
-    let vendor = b"ytm-rs";
+    let vendor = b"music-room";
     let tags = [&b"OpusTags"[..], &(vendor.len() as u32).to_le_bytes(), vendor, &0u32.to_le_bytes()].concat();
     w.write_packet(tags, SERIAL, PacketWriteEndInfo::EndPage, 0)?;
     let (n, mut granule) = (packets.len(), 0u64);
@@ -525,7 +525,7 @@ mod tests {
     #[tokio::test]
     #[ignore]
     async fn opus_then_aac_rate() {
-        let api = crate::ytmapi::Api::new(&std::env::temp_dir().join("ytm-rs-opus-test"));
+        let api = crate::ytmapi::Api::new(&std::env::temp_dir().join("music-room-opus-test"));
         let vd = api.visitor_data(false).await.unwrap();
         let http = reqwest::Client::new();
         let s = crate::innertube::audio_stream(&http, "zuO2fClon98", &vd, crate::innertube::Want::Play).await.unwrap();
@@ -549,7 +549,7 @@ mod tests {
     #[tokio::test]
     #[ignore]
     async fn opus_stream_live() {
-        let api = crate::ytmapi::Api::new(&std::env::temp_dir().join("ytm-rs-opus-test"));
+        let api = crate::ytmapi::Api::new(&std::env::temp_dir().join("music-room-opus-test"));
         let vd = api.visitor_data(false).await.unwrap();
         let http = reqwest::Client::new();
         for id in ["zuO2fClon98", "N48TFWsBA-k"] {

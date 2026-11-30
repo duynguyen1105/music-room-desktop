@@ -9,7 +9,7 @@
 //! tarball and renames the new binary over itself as it closes. On macOS, the copy
 //! installed from the disk image downloads the new one and puts the app from it in
 //! place of its own as it closes. A copy from the Linux .deb (a `deb.txt` beside the
-//! binary, in /usr/lib/ytm-rs) can't replace itself: it only says a new version is out
+//! binary, in /usr/lib/music-room) can't replace itself: it only says a new version is out
 //! ([`State::Available`]), and the new .deb installs over it. The Arch package (a
 //! `pacman.txt` there instead) does the same with the new package. The AppImage (an
 //! `appimage.txt` beside the binary inside it) downloads the new AppImage and puts it in
@@ -59,7 +59,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
-// Music Room's releases (this fork), never ytm-rs's: an update from there would replace the app with one
+// Music Room's releases (this fork), never music-room's: an update from there would replace the app with one
 // that has no room chat and joins another server.
 const ALL_RELEASES: &str = "https://api.github.com/repos/duynguyen1105/music-room-desktop/releases";
 const BY_TAG: &str = "https://api.github.com/repos/duynguyen1105/music-room-desktop/releases/tags/v";
@@ -83,7 +83,7 @@ pub enum State {
     Checking,
     UpToDate,
     Downloading { version: String, percent: u8 },
-    /// `installer` is the setup exe, or for the portable build the new ytm-rs.exe.
+    /// `installer` is the setup exe, or for the portable build the new music-room.exe.
     Ready { version: String, installer: PathBuf },
     /// A newer version is out, for a copy that can't install it itself (the .deb, the
     /// Arch package, a Flatpak): `url` is its package (for a Flatpak, the release's page,
@@ -232,7 +232,7 @@ pub fn package_step() -> &'static str {
 
 /// On Linux, another copy installed the other way (one from install.sh beside the
 /// .deb's or the Arch package's, or the other way round), which would otherwise be left
-/// behind: the menu and the `ytm-rs` command open the install.sh one. What it's from,
+/// behind: the menu and the `music-room` command open the install.sh one. What it's from,
 /// and the command that removes it.
 pub fn other_copy() -> Option<(&'static str, &'static str)> {
     // An AppImage is a file of its own, beside whatever else is installed.
@@ -241,13 +241,13 @@ pub fn other_copy() -> Option<(&'static str, &'static str)> {
     }
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
     if packaged() {
-        home.join(".local/lib/ytm-rs/install.txt").exists().then_some(("install.sh", "~/.local/lib/ytm-rs/install.sh --uninstall"))
+        home.join(".local/lib/music-room/install.txt").exists().then_some(("install.sh", "~/.local/lib/music-room/install.sh --uninstall"))
     } else if !installed() {
         None
-    } else if Path::new("/usr/lib/ytm-rs/deb.txt").exists() {
-        Some((crate::tr!("settings-another-copy-deb"), "sudo apt remove ytm-rs"))
+    } else if Path::new("/usr/lib/music-room/deb.txt").exists() {
+        Some((crate::tr!("settings-another-copy-deb"), "sudo apt remove music-room"))
     } else {
-        Path::new("/usr/lib/ytm-rs/pacman.txt").exists().then(|| (crate::tr!("settings-another-copy-arch"), "sudo pacman -R ytm-rs"))
+        Path::new("/usr/lib/music-room/pacman.txt").exists().then(|| (crate::tr!("settings-another-copy-arch"), "sudo pacman -R music-room"))
     }
 }
 
@@ -262,10 +262,10 @@ pub fn deb_version(version: &str) -> String {
 /// (`0.4.1-nightly.20261126`) as `0.4.1.nightly.20261126`, the name copies before 0.4.1
 /// look for. Inside, its pkgver is `0.4.1nightly.20261126`, which pacman puts before 0.4.1.
 fn pacman_package(version: &str, arch: &str) -> String {
-    format!("ytm-rs-{}-1-{arch}.pkg.tar.zst", version.replace('-', "."))
+    format!("music-room-{}-1-{arch}.pkg.tar.zst", version.replace('-', "."))
 }
 
-/// The `.app` bundle a binary is in (`X.app/Contents/MacOS/ytm-rs`).
+/// The `.app` bundle a binary is in (`X.app/Contents/MacOS/music-room`).
 pub(crate) fn bundle_of(exe: &Path) -> Option<&Path> {
     exe.ancestors().nth(3).filter(|a| a.extension().is_some_and(|x| x == "app"))
 }
@@ -278,15 +278,15 @@ fn asset_name(version: &str) -> String {
         return pacman_package(version, arch);
     }
     if cfg!(target_os = "linux") && appimage() {
-        return format!("ytm-rs-{version}-linux-{arch}.AppImage");
+        return format!("music-room-{version}-linux-{arch}.AppImage");
     }
     if cfg!(target_os = "linux") && deb() {
         let arch = if arch == "x86_64" { "amd64" } else if arch == "aarch64" { "arm64" } else { arch };
-        return format!("ytm-rs_{}_{arch}.deb", deb_version(version));
+        return format!("music-room_{}_{arch}.deb", deb_version(version));
     }
     if cfg!(target_os = "linux") {
         let kind = if portable { "portable-" } else { "" };
-        return format!("ytm-rs-{kind}{version}-linux-{arch}.tar.gz");
+        return format!("music-room-{kind}{version}-linux-{arch}.tar.gz");
     }
     // ARM64 Windows builds have their own assets; x64 keeps the original names.
     let (suffix, setup) = if cfg!(target_os = "macos") {
@@ -294,7 +294,7 @@ fn asset_name(version: &str) -> String {
     } else {
         (if cfg!(target_arch = "aarch64") { "-arm64" } else { "" }.to_owned(), "exe")
     };
-    if portable { format!("ytm-rs-portable-{version}{suffix}.zip") } else { format!("ytm-rs-setup-{version}{suffix}.{setup}") }
+    if portable { format!("music-room-portable-{version}{suffix}.zip") } else { format!("music-room-setup-{version}{suffix}.{setup}") }
 }
 
 /// The portable build's folder: the download ships a `portable.txt` beside the exe
@@ -428,7 +428,7 @@ pub fn apply_main() -> bool {
         }
         // Even after a failure: the installer rolls back, so the old version is still there.
         // After this helper exits, so the next launch can delete it.
-        let exe = Path::new(dir).join("ytm-rs.exe");
+        let exe = Path::new(dir).join("music-room.exe");
         if relaunch == "1" && exe.exists() {
             start_after_exit(&exe);
         }
@@ -580,7 +580,7 @@ impl Updater {
         None
     }
 
-    /// How many times ytm-rs has been downloaded: every release asset's GitHub download
+    /// How many times music-room has been downloaded: every release asset's GitHub download
     /// count added up (installers, plus the copies the updater fetched). Fetched in the
     /// background the first time it's asked for; `None` until it arrives.
     pub fn downloads(&self) -> Option<u64> {
@@ -739,7 +739,7 @@ impl Updater {
                 }
             }
         }
-        let unpacked = self.dir.join(format!("ytm-rs-{version}"));
+        let unpacked = self.dir.join(format!("music-room-{version}"));
         let ready = if cfg!(target_os = "macos") && !portable {
             open_dmg(&path, &unpacked)?
         } else if appimage_file().is_some() {
@@ -872,7 +872,7 @@ fn swap_exe(new: &Path, exe: &Path, relaunch: bool) -> bool {
 #[cfg(unix)]
 fn replace_binary(new: &Path, exe: &Path, relaunch: bool) -> bool {
     use std::os::unix::fs::PermissionsExt;
-    let tmp = exe.with_file_name(".ytm-rs.new");
+    let tmp = exe.with_file_name(".music-room.new");
     if std::env::var_os("YTM_UPDATE_DRYRUN").is_some() {
         log::info!("update (dry run): {} over {}", new.display(), exe.display());
         return true;
@@ -926,13 +926,13 @@ fn replace_bundle(new: &Path, app: &Path, relaunch: bool) -> bool {
     let _ = std::fs::remove_dir_all(&old);
     log::info!("update: replaced {}", app.display());
     if relaunch {
-        start_after_exit(&app.join("Contents/MacOS/ytm-rs"));
+        start_after_exit(&app.join("Contents/MacOS/music-room"));
     }
     true
 }
 
-/// The macOS app bundle in our disk image and zips. Not "ytm-rs.app": dragged to Applications, that
-/// would replace an installed ytm-rs.
+/// The macOS app bundle in our disk image and zips. Not "music-room.app": dragged to Applications, that
+/// would replace an installed music-room.
 const BUNDLE: &str = "Music Room.app";
 
 /// macOS: the app from a downloaded installer disk image, copied out into `dir`.
@@ -944,7 +944,7 @@ fn open_dmg(dmg: &Path, dir: &Path) -> anyhow::Result<PathBuf> {
     anyhow::ensure!(attached.success(), "couldn't open {}", dmg.display());
     let copied = std::process::Command::new("ditto").arg(mnt.join(BUNDLE)).arg(dir.join(BUNDLE)).status();
     let _ = std::process::Command::new("hdiutil").args(["detach", "-quiet"]).arg(&mnt).status();
-    let exe = dir.join(BUNDLE).join("Contents/MacOS/ytm-rs");
+    let exe = dir.join(BUNDLE).join("Contents/MacOS/music-room");
     anyhow::ensure!(copied.is_ok_and(|s| s.success()) && exe.exists(), "couldn't copy the app out of {}", dmg.display());
     Ok(exe)
 }
@@ -970,14 +970,14 @@ fn unzip_exe(zip: &Path, dir: &Path) -> anyhow::Result<PathBuf> {
     }
     let status = cmd.status()?;
     #[cfg(windows)]
-    let exe = dir.join("ytm-rs.exe");
+    let exe = dir.join("music-room.exe");
     // Everything is in one top-level folder: the binary, or on macOS the app bundle.
     #[cfg(not(windows))]
     let exe = std::fs::read_dir(dir)?
         .flatten()
-        .flat_map(|e| [e.path().join("ytm-rs"), e.path().join(BUNDLE).join("Contents/MacOS/ytm-rs")])
+        .flat_map(|e| [e.path().join("music-room"), e.path().join(BUNDLE).join("Contents/MacOS/music-room")])
         .find(|p| p.is_file())
-        .unwrap_or_else(|| dir.join("ytm-rs"));
+        .unwrap_or_else(|| dir.join("music-room"));
     anyhow::ensure!(status.success() && exe.exists(), "couldn't unpack {}", zip.display());
     Ok(exe)
 }
@@ -1056,7 +1056,7 @@ fn rate_limit_wait(status: reqwest::StatusCode, headers: &reqwest::header::Heade
 }
 
 fn client() -> anyhow::Result<reqwest::Client> {
-    Ok(crate::proxy::apply(reqwest::Client::builder()).user_agent(concat!("ytm-rs/", env!("CARGO_PKG_VERSION"))).connect_timeout(std::time::Duration::from_secs(10)).read_timeout(std::time::Duration::from_secs(30)).build()?)
+    Ok(crate::proxy::apply(reqwest::Client::builder()).user_agent(concat!("music-room/", env!("CARGO_PKG_VERSION"))).connect_timeout(std::time::Duration::from_secs(10)).read_timeout(std::time::Duration::from_secs(30)).build()?)
 }
 
 #[cfg(test)]
@@ -1105,7 +1105,7 @@ mod tests {
         assert!(!in_flatpak(&info, false));
         assert!(in_flatpak(&info, true));
         std::fs::write(&info, "[Application]
-name=io.github.grapedjuice.ytm-rs
+name=io.github.duynguyen1105.music-room
 ").unwrap();
         assert!(in_flatpak(&info, false));
         // A folder by that name isn't the file.
@@ -1128,9 +1128,9 @@ name=io.github.grapedjuice.ytm-rs
     /// copies before 0.4.1 (the pkgver in it, `0.4.1nightly.*`, is arch.sh's).
     #[test]
     fn pacman_packages() {
-        assert_eq!(pacman_package("0.4.1", "x86_64"), "ytm-rs-0.4.1-1-x86_64.pkg.tar.zst");
-        assert_eq!(pacman_package("0.4.1-nightly.20261126", "x86_64"), "ytm-rs-0.4.1.nightly.20261126-1-x86_64.pkg.tar.zst");
-        assert_eq!(pacman_package("0.4.1-nightly.20261126.2", "x86_64"), "ytm-rs-0.4.1.nightly.20261126.2-1-x86_64.pkg.tar.zst");
+        assert_eq!(pacman_package("0.4.1", "x86_64"), "music-room-0.4.1-1-x86_64.pkg.tar.zst");
+        assert_eq!(pacman_package("0.4.1-nightly.20261126", "x86_64"), "music-room-0.4.1.nightly.20261126-1-x86_64.pkg.tar.zst");
+        assert_eq!(pacman_package("0.4.1-nightly.20261126.2", "x86_64"), "music-room-0.4.1.nightly.20261126.2-1-x86_64.pkg.tar.zst");
     }
 
     #[test]

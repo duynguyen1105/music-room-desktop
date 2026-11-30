@@ -13,7 +13,7 @@ repo=$(mktemp -d)
 cd "$repo"
 git init -q -b main
 git config user.email t@t; git config user.name t
-setver() { printf '[package]\nname = "ytm-rs"\nversion = "%s"\n' "$1" > Cargo.toml; }
+setver() { printf '[package]\nname = "music-room"\nversion = "%s"\n' "$1" > Cargo.toml; }
 change() { mkdir -p src; echo "$RANDOM$RANDOM" >> src/main.rs; git add -A; git commit -qm "${1:-change}"; }
 run() { # NIGHTLY, day -> output lines
   NIGHTLY=$1 NIGHTLY_DAY=$2 GITHUB_OUTPUT=$repo/.out bash "$script" >/dev/null 2>"$repo/.err"; echo "rc=$?" >> "$repo/.out"

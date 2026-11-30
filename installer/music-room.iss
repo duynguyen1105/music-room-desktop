@@ -1,16 +1,16 @@
-; Inno Setup script for ytm-rs.
+; Inno Setup script for music-room.
 ; Build: cargo build --release, then
-;   iscc installer\ytm-rs.iss
-; Output: installer\Output\ytm-rs-setup-<version>.exe
+;   iscc installer\music-room.iss
+; Output: installer\Output\music-room-setup-<version>.exe
 ; ARM64: cargo build --release --target aarch64-pc-windows-msvc, then
-;   iscc /DArm64 installer\ytm-rs.iss  ->  ytm-rs-setup-<version>-arm64.exe
+;   iscc /DArm64 installer\music-room.iss  ->  music-room-setup-<version>-arm64.exe
 
 #define AppName "Music Room"
 ; A nightly build passes its own: iscc /DAppVersion=0.2.34-nightly.20261110
 #ifndef AppVersion
-  #define AppVersion "0.5.1"
+  #define AppVersion "0.6.0"
 #endif
-#define AppExe "ytm-rs.exe"
+#define AppExe "music-room.exe"
 #ifdef Arm64
   #define Arch "arm64"
   #define Suffix "-arm64"
@@ -22,7 +22,7 @@
 #endif
 
 [Setup]
-; Music Room's own id (not ytm-rs's), so it installs beside ytm-rs instead of over it.
+; Music Room's own id: 0.5's installs update in place.
 AppId={{39C996A5-48F3-4A8D-80ED-9AC7DB73736F}
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -38,7 +38,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed={#Arch}
 ArchitecturesInstallIn64BitMode={#Arch}
 MinVersion=10.0
-OutputBaseFilename=ytm-rs-setup-{#AppVersion}{#Suffix}
+OutputBaseFilename=music-room-setup-{#AppVersion}{#Suffix}
 Compression=lzma2/ultra
 SolidCompression=yes
 WizardStyle=modern
@@ -50,7 +50,7 @@ CloseApplications=yes
 [Messages]
 ; Setup shows this when the processor isn't allowed, and on ARM64 that only happens on an
 ; Intel or AMD PC, where the default "doesn't support this version of Windows" misleads (#117).
-WindowsVersionNotSupported=This is the ytm-rs installer for Windows on ARM PCs, and this PC has an Intel or AMD processor.%n%nDownload ytm-rs-setup-{#AppVersion}.exe instead, the one without -arm64 in its name.
+WindowsVersionNotSupported=This is the Music Room installer for Windows on ARM PCs, and this PC has an Intel or AMD processor.%n%nDownload music-room-setup-{#AppVersion}.exe instead, the one without -arm64 in its name.
 #endif
 
 [Tasks]
@@ -67,14 +67,18 @@ Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
-; ytm-rs:// links (jam invites). HKA is HKCU for per-user installs, HKLM for all-users.
+; music-room:// links (jam invites). HKA is HKCU for per-user installs, HKLM for all-users.
 ; The installed app also re-registers itself under HKCU on launch.
-Root: HKA; Subkey: "Software\Classes\ytm-rs"; ValueType: string; ValueName: ""; ValueData: "URL:ytm-rs Protocol"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\ytm-rs"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKA; Subkey: "Software\Classes\ytm-rs\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"",0"
-Root: HKA; Subkey: "Software\Classes\ytm-rs\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\music-room"; ValueType: string; ValueName: ""; ValueData: "URL:music-room Protocol"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\music-room"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\music-room\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"",0"
+Root: HKA; Subkey: "Software\Classes\music-room\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
 ; Settings › General › Open when you sign in writes this value; it goes with the app.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "ytm-rs"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "music-room"; Flags: uninsdeletevalue dontcreatekey
+
+[InstallDelete]
+; Versions before 0.6 named the program differently.
+Type: files; Name: "{app}\ytm-rs.exe"
 
 [UninstallDelete]
 ; Installers downloaded by the in-app updater.

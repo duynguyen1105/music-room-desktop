@@ -7,9 +7,9 @@
 	<key>CFBundleDisplayName</key>
 	<string>Music Room</string>
 	<key>CFBundleExecutable</key>
-	<string>ytm-rs</string>
+	<string>music-room</string>
 	<key>CFBundleIconFile</key>
-	<string>ytm-rs</string>
+	<string>music-room</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.duynguyen1105.music-room</string>
 	<key>CFBundleInfoDictionaryVersion</key>

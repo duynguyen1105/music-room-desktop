@@ -1,7 +1,7 @@
-//! Settings › App icon: alternative icons for the window, the tray and the Start menu,
-//! desktop and pinned taskbar shortcuts that launch this exe. The exe's own embedded
-//! icon (Explorer's file view) stays the classic one. On Linux, the app's menu entry
-//! (its .desktop file), where the desktop takes the icon from.
+//! The app's icon on the window, the tray and the Start menu, desktop and pinned taskbar
+//! shortcuts that launch this exe. On Linux, the app's menu entry (its .desktop file),
+//! where the desktop takes the icon from. There's one icon, the cassette; a choice saved
+//! by an older version falls back to it.
 //!
 //! The choice lives in `<data dir>/app_icon` as plain text, so `main` can read it
 //! before the window opens.
@@ -10,48 +10,25 @@ use std::path::{Path, PathBuf};
 
 pub struct Variant {
     pub id: &'static str,
-    /// Its name in the app's language; looked up when shown, once the language is picked.
-    label: fn() -> &'static str,
     /// An ICO whose entries are PNGs, from 16 to 256 px.
     ico: &'static [u8],
     /// A 128 px square of it filled to the edges, for a badge cut to a circle (Discord's
-    /// card): the website serves the same file, at [`Variant::badge_url`].
+    /// card): the repository serves the same file, at [`Variant::badge_url`].
     pub badge: &'static [u8],
-}
-
-macro_rules! variant {
-    ($id:literal, $label:expr) => {
-        Variant { id: $id, label: $label, ico: include_bytes!(concat!("../assets/icon/variants/", $id, ".ico")), badge: include_bytes!(concat!("../site/badge/", $id, ".png")) }
-    };
 }
 
 pub const CLASSIC: &str = "classic";
 
-pub static ALL: &[Variant] = &[
-    Variant { id: CLASSIC, label: || crate::tr!("settings-app-icon-classic"), ico: include_bytes!("../assets/icon/icon.ico"), badge: include_bytes!("../site/badge/classic.png") },
-    variant!("official", || "YT Music"),
-    variant!("smilering", || crate::tr!("settings-app-icon-smile-ring")),
-    variant!("gear", || crate::tr!("settings-app-icon-rust-gear")),
-    variant!("wave", || crate::tr!("settings-app-icon-waveform")),
-    variant!("vinyl", || crate::tr!("settings-app-icon-record")),
-    variant!("lyrics", || crate::tr!("settings-app-icon-lit-line")),
-    variant!("duet", || crate::tr!("settings-app-icon-duet")),
-    variant!("kawarp", || crate::tr!("settings-app-icon-warp")),
-    variant!("fluent", || "Fluent"),
-];
+pub static ALL: &[Variant] = &[Variant { id: CLASSIC, ico: include_bytes!("../assets/icon/icon.ico"), badge: include_bytes!("../assets/icon/badges/classic.png") }];
 
-/// Where the website serves the icons' badges (`site/badge`).
-const BADGE_BASE: &str = "https://grapedjuice.github.io/ytm-rs/badge/";
+/// Where the icons' badges are served from (`assets/icon/badges`).
+const BADGE_BASE: &str = "https://raw.githubusercontent.com/duynguyen1105/music-room-desktop/main/assets/icon/badges/";
 
 pub fn get(id: &str) -> &'static Variant {
     ALL.iter().find(|v| v.id == id).unwrap_or(&ALL[0])
 }
 
 impl Variant {
-    pub fn name(&self) -> &'static str {
-        (self.label)()
-    }
-
     pub fn badge_url(&self) -> String {
         format!("{BADGE_BASE}{}.png", self.id)
     }
@@ -105,12 +82,6 @@ fn ico_entries(ico: &'static [u8]) -> Vec<(u32, &'static [u8])> {
 pub fn load(data_dir: &Path) -> &'static str {
     let id = std::fs::read_to_string(data_dir.join("app_icon")).unwrap_or_default();
     get(id.trim()).id
-}
-
-pub fn save(data_dir: &Path, id: &str) {
-    if let Err(e) = std::fs::write(data_dir.join("app_icon"), id) {
-        log::warn!("couldn't save the app icon choice: {e}");
-    }
 }
 
 /// Show `v` on the window: its title bar (small icon) and taskbar button (big icon).
@@ -418,8 +389,8 @@ mod shortcuts {
             let (user, common) = (dir.join("user"), dir.join("common"));
             let (exe, icon) = (std::env::current_exe().unwrap(), dir.join("wave.ico"));
             std::fs::write(&icon, b"icon").unwrap();
-            let shared = common.join("ytm-rs").join("ytm-rs.lnk");
-            let own = user.join("ytm-rs").join("ytm-rs.lnk");
+            let shared = common.join("music-room").join("music-room.lnk");
+            let own = user.join("music-room").join("music-room.lnk");
             make_link(&shared, &exe);
 
             let mut changed = Vec::new();
@@ -448,8 +419,8 @@ mod shortcuts {
             let other = dir.join("other.ico");
             std::fs::write(&icon, b"icon").unwrap();
             std::fs::write(&other, b"not this exe").unwrap();
-            let own = user.join("ytm-rs").join("ytm-rs.lnk");
-            make_link(&common.join("ytm-rs").join("ytm-rs.lnk"), &exe);
+            let own = user.join("music-room").join("music-room.lnk");
+            make_link(&common.join("music-room").join("music-room.lnk"), &exe);
             make_link(&own, &other);
 
             let mut changed = Vec::new();
@@ -476,7 +447,7 @@ mod shortcuts {
 
 /// Linux: GNOME and KDE show the icon of the app's .desktop file, not the window's
 /// (a Wayland window has none), so the chosen icon goes there (#146): into the user's
-/// own ytm-rs.desktop, install.sh's, or else a copy of the system's (the .deb's, the
+/// own music-room.desktop, install.sh's, or else a copy of the system's (the .deb's, the
 /// Arch package's) that goes again for Classic. Only an entry that launches this exe.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod desktop {
@@ -484,11 +455,11 @@ mod desktop {
 
     use super::Variant;
 
-    const FILE: &str = "ytm-rs.desktop";
-    /// The icon the entry comes with: the theme's ytm-rs, the classic one.
-    const CLASSIC_ICON: &str = "ytm-rs";
+    const FILE: &str = "music-room.desktop";
+    /// The icon the entry comes with: the theme's music-room, the classic one.
+    const CLASSIC_ICON: &str = "music-room";
     /// Marks a copy of the system's entry as ours, so Classic removes it again.
-    const COPY: &str = "X-ytm-rs-Icon-Copy=true";
+    const COPY: &str = "X-music-room-Icon-Copy=true";
 
     /// How many entries were changed (0 or 1).
     pub fn sync(v: &Variant, data_dir: &Path) -> anyhow::Result<usize> {
@@ -503,7 +474,7 @@ mod desktop {
         let apps = data_home.join("applications");
         let changed = sync_at(icon.as_deref(), &apps, &system, &std::env::current_exe()?)?;
         if changed {
-            // GLib finds the `ytm-rs://` handler in the MIME cache of the entry's own
+            // GLib finds the `music-room://` handler in the MIME cache of the entry's own
             // folder, and a copy here hides the system's entry along with its cache line.
             let _ = std::process::Command::new("update-desktop-database").arg("-q").arg(&apps).status();
         }
@@ -624,7 +595,7 @@ mod desktop {
     mod tests {
         use super::*;
 
-        const ENTRY: &str = "[Desktop Entry]\nType=Application\nName=YT Music\nExec=EXE\nIcon=ytm-rs\nStartupWMClass=ytm-rs\nMimeType=x-scheme-handler/ytm-rs;\n\n[Desktop Action x]\nIcon=other\n";
+        const ENTRY: &str = "[Desktop Entry]\nType=Application\nName=Music Room\nExec=EXE\nIcon=music-room\nStartupWMClass=music-room\nMimeType=x-scheme-handler/music-room;\n\n[Desktop Action x]\nIcon=other\n";
 
         fn scratch(name: &str) -> PathBuf {
             let dir = std::env::temp_dir().join(format!("ytm-desktop-{name}-{}", std::process::id()));
@@ -647,7 +618,7 @@ mod desktop {
             assert_eq!(icon_line(&f), "Icon=/d/icons/wave.png");
             assert!(is_copy(&f) && f.ends_with("[Desktop Action x]\nIcon=other\n"));
             // Back again: as it was.
-            assert_eq!(with_icon(&f, "ytm-rs", false), ENTRY);
+            assert_eq!(with_icon(&f, "music-room", false), ENTRY);
             assert_eq!(icon_line(&with_icon("[Desktop Entry]\nName=x\n", "a.png", false)), "Icon=a.png");
         }
 
@@ -691,7 +662,7 @@ mod desktop {
         fn another_copy_of_the_apps_entry_is_left_alone() {
             let dir = scratch("other");
             let (user, system, exe) = (dir.join("user"), dir.join("system"), std::env::current_exe().unwrap());
-            let other = dir.join("ytm-rs");
+            let other = dir.join("music-room");
             std::fs::write(&other, b"not this exe").unwrap();
             for d in [&user, &system] {
                 std::fs::create_dir_all(d).unwrap();

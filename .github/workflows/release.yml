@@ -96,8 +96,8 @@ jobs:
         shell: bash
         run: |
           cargo_ver=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          iss_ver=$(grep -m1 '#define AppVersion' installer/ytm-rs.iss | cut -d'"' -f2)
-          echo "Cargo.toml $cargo_ver, ytm-rs.iss $iss_ver"
+          iss_ver=$(grep -m1 '#define AppVersion' installer/music-room.iss | cut -d'"' -f2)
+          echo "Cargo.toml $cargo_ver, music-room.iss $iss_ver"
           [ "$cargo_ver" = "$iss_ver" ] || { echo "version mismatch"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$cargo_ver" ]; then
             echo "tag $GITHUB_REF_NAME does not match v$cargo_ver"; exit 1
@@ -113,7 +113,7 @@ jobs:
 
       - name: Build installer
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q ${{ matrix.iscc }} "/DAppVersion=$env:VERSION" installer\ytm-rs.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q ${{ matrix.iscc }} "/DAppVersion=$env:VERSION" installer\music-room.iss
           if ($LASTEXITCODE) { exit 1 }
 
       # The portable zip: the exe, the marker that makes it portable, README and LICENSE.
@@ -121,16 +121,16 @@ jobs:
         run: |
           $out = "installer\Output\portable${{ matrix.suffix }}"
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item "${{ matrix.bin }}\ytm-rs.exe", installer\portable.txt, README.md, LICENSE $out
-          & "$env:SystemRoot\System32\tar.exe" -a -c -f "installer\Output\ytm-rs-portable-$env:VERSION${{ matrix.suffix }}.zip" -C $out ytm-rs.exe portable.txt README.md LICENSE
+          Copy-Item "${{ matrix.bin }}\music-room.exe", installer\portable.txt, README.md, LICENSE $out
+          & "$env:SystemRoot\System32\tar.exe" -a -c -f "installer\Output\music-room-portable-$env:VERSION${{ matrix.suffix }}.zip" -C $out music-room.exe portable.txt README.md LICENSE
           if ($LASTEXITCODE) { exit 1 }
 
       - uses: actions/upload-artifact@v5
         with:
           name: windows-${{ matrix.name }}
           path: |
-            installer/Output/ytm-rs-setup-${{ env.VERSION }}${{ matrix.suffix }}.exe
-            installer/Output/ytm-rs-portable-${{ env.VERSION }}${{ matrix.suffix }}.zip
+            installer/Output/music-room-setup-${{ env.VERSION }}${{ matrix.suffix }}.exe
+            installer/Output/music-room-portable-${{ env.VERSION }}${{ matrix.suffix }}.zip
           if-no-files-found: error
 
   linux:
@@ -160,7 +160,7 @@ jobs:
       # the AppImage from starting where there's none.
       - name: Check it doesn't link the system's OpenSSL
         run: |
-          needed=$(readelf -d target/release/ytm-rs)
+          needed=$(readelf -d target/release/music-room)
           ! grep -E 'NEEDED.*lib(ssl|crypto)' <<< "$needed"
 
       # The installer tarball: the binary, install.sh with the launcher and icon it
@@ -169,26 +169,26 @@ jobs:
       # have the license of the OpenSSL built into the binary.
       - name: Build tarballs
         run: |
-          dir="ytm-rs-$VERSION-linux-x86_64"
+          dir="music-room-$VERSION-linux-x86_64"
           mkdir -p "out/$dir"
-          cp target/release/ytm-rs linux/install.sh linux/ytm-rs.desktop README.md LICENSE linux/LICENSE-openssl.txt "out/$dir/"
-          cp assets/icon/icon.png "out/$dir/ytm-rs.png"
-          chmod 755 "out/$dir/ytm-rs" "out/$dir/install.sh"
+          cp target/release/music-room linux/install.sh linux/music-room.desktop README.md LICENSE linux/LICENSE-openssl.txt "out/$dir/"
+          cp assets/icon/icon.png "out/$dir/music-room.png"
+          chmod 755 "out/$dir/music-room" "out/$dir/install.sh"
           tar -czf "out/$dir.tar.gz" -C out "$dir"
-          dir="ytm-rs-portable-$VERSION-linux-x86_64"
+          dir="music-room-portable-$VERSION-linux-x86_64"
           mkdir -p "out/$dir"
-          cp target/release/ytm-rs linux/portable.txt README.md LICENSE linux/LICENSE-openssl.txt "out/$dir/"
-          chmod 755 "out/$dir/ytm-rs"
+          cp target/release/music-room linux/portable.txt README.md LICENSE linux/LICENSE-openssl.txt "out/$dir/"
+          chmod 755 "out/$dir/music-room"
           tar -czf "out/$dir.tar.gz" -C out "$dir"
 
-      # The .deb (ytm-rs_<version>_amd64.deb, a nightly's as <version>+nightly.<date>, the
+      # The .deb (music-room_<version>_amd64.deb, a nightly's as <version>+nightly.<date>, the
       # name copies before 0.4.1 look for; see linux/deb.sh),
       # which installs over the last one. It tells you about new versions rather than
       # updating itself.
       - name: Build the .deb
-        run: sh linux/deb.sh target/release/ytm-rs "$VERSION" out
+        run: sh linux/deb.sh target/release/music-room "$VERSION" out
 
-      # The AppImage (ytm-rs-<version>-linux-x86_64.AppImage): the same binary in one
+      # The AppImage (music-room-<version>-linux-x86_64.AppImage): the same binary in one
       # file, on the system's libraries as the tarballs are. It tells you about new
       # versions rather than updating itself. appimagetool and the runtime it puts in
       # front are pinned and checked. If this fails, the release goes ahead without it.
@@ -206,16 +206,16 @@ jobs:
             ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 tools/appimagetool \
             2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d tools/runtime             aa154fc9070614bbe7921f89db11efd1dba7a1f3a41685958110e2230f9c0ca1 tools/runtime.LICENSE | sha256sum -c
           chmod 755 tools/appimagetool
-          APPIMAGETOOL=$PWD/tools/appimagetool APPIMAGE_RUNTIME=$PWD/tools/runtime APPIMAGE_RUNTIME_LICENSE=$PWD/tools/runtime.LICENSE APPIMAGE_RUNTIME_TAG=$RUNTIME_TAG             sh linux/appimage.sh target/release/ytm-rs "$VERSION" out
+          APPIMAGETOOL=$PWD/tools/appimagetool APPIMAGE_RUNTIME=$PWD/tools/runtime APPIMAGE_RUNTIME_LICENSE=$PWD/tools/runtime.LICENSE APPIMAGE_RUNTIME_TAG=$RUNTIME_TAG             sh linux/appimage.sh target/release/music-room "$VERSION" out
 
       - uses: actions/upload-artifact@v5
         with:
           name: linux
           path: |
-            out/ytm-rs-${{ env.VERSION }}-linux-x86_64.tar.gz
-            out/ytm-rs-portable-${{ env.VERSION }}-linux-x86_64.tar.gz
-            out/ytm-rs_*_amd64.deb
-            out/ytm-rs-${{ env.VERSION }}-linux-x86_64.AppImage
+            out/music-room-${{ env.VERSION }}-linux-x86_64.tar.gz
+            out/music-room-portable-${{ env.VERSION }}-linux-x86_64.tar.gz
+            out/music-room_*_amd64.deb
+            out/music-room-${{ env.VERSION }}-linux-x86_64.AppImage
           if-no-files-found: error
 
   # Built on archlinux:latest, which moves under it: if this fails, the release and the
@@ -234,7 +234,7 @@ jobs:
 
       # Build against Arch's current libraries, rather than repackaging the
       # Ubuntu binary. makepkg produces a pacman-installable .pkg.tar.zst
-      # (ytm-rs-<version>-1-x86_64.pkg.tar.zst, a nightly's as <version>.nightly.<date>, the
+      # (music-room-<version>-1-x86_64.pkg.tar.zst, a nightly's as <version>.nightly.<date>, the
       # name copies before 0.4.1 look for; see linux/arch.sh),
       # which tells you about new versions rather than updating itself.
       - name: Build the Arch package
@@ -247,7 +247,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: arch
-          path: out/ytm-rs-*-x86_64.pkg.tar.zst
+          path: out/music-room-*-x86_64.pkg.tar.zst
           if-no-files-found: error
           compression-level: 0
 
@@ -292,9 +292,9 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          bin="target/$ARCH-apple-darwin/release/ytm-rs"
+          bin="target/$ARCH-apple-darwin/release/music-room"
           stage="out/dmg-$ARCH"
-          dmg="out/ytm-rs-setup-$VERSION-macos-$ARCH.dmg"
+          dmg="out/music-room-setup-$VERSION-macos-$ARCH.dmg"
           mkdir -p "$stage"
           sh macos/bundle.sh "$bin" "$VERSION" "$stage"
           ln -s /Applications "$stage/Applications"
@@ -304,7 +304,7 @@ jobs:
             sleep 10
           done
           [ -f "$dmg" ]
-          dir="ytm-rs-portable-$VERSION-macos-$ARCH"
+          dir="music-room-portable-$VERSION-macos-$ARCH"
           mkdir -p "out/$dir"
           sh macos/bundle.sh "$bin" "$VERSION" "out/$dir" portable
           cp README.md LICENSE "out/$dir/"
@@ -314,8 +314,8 @@ jobs:
         with:
           name: macos-${{ matrix.arch }}
           path: |
-            out/ytm-rs-setup-${{ env.VERSION }}-macos-${{ matrix.arch }}.dmg
-            out/ytm-rs-portable-${{ env.VERSION }}-macos-${{ matrix.arch }}.zip
+            out/music-room-setup-${{ env.VERSION }}-macos-${{ matrix.arch }}.dmg
+            out/music-room-portable-${{ env.VERSION }}-macos-${{ matrix.arch }}.zip
           if-no-files-found: error
 
   # Waits for the Arch package, but goes ahead without it if it failed.
@@ -342,7 +342,7 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" files/* --clobber
             gh release edit "$GITHUB_REF_NAME" --draft=false --latest="$([ -n "$HOLD_LATEST" ] && echo false || echo true)"
           else
-            gh release create "$GITHUB_REF_NAME" files/* --draft --title "ytm-rs ${GITHUB_REF_NAME#v}" --notes ""
+            gh release create "$GITHUB_REF_NAME" files/* --draft --title "music-room ${GITHUB_REF_NAME#v}" --notes ""
           fi
 
   nightly:
@@ -384,7 +384,7 @@ jobs:
             fi
           } > notes.md
           cat notes.md
-          gh release create "$tag" files/* --draft --prerelease --target "$GITHUB_SHA" --title "ytm-rs $VERSION" --notes-file notes.md
+          gh release create "$tag" files/* --draft --prerelease --target "$GITHUB_SHA" --title "music-room $VERSION" --notes-file notes.md
           gh release edit "$tag" --draft=false --prerelease
 
       # The newest few nightlies are plenty; delete the rest, tags too.

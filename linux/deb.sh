@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the .deb: the app in /usr/lib/ytm-rs, a `ytm-rs` command, and a menu entry with
+# Build the .deb: the app in /usr/lib/music-room, a `music-room` command, and a menu entry with
 # its icon. Beside the app goes deb.txt, which has it tell you when a new version is out
 # instead of updating itself (apt owns the files). A new .deb installs over the old one.
 #
@@ -36,43 +36,43 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 pkg=$work/pkg
 
-install -Dm755 "$bin" "$pkg/usr/lib/ytm-rs/ytm-rs"
-echo "Installed from the .deb. This file has ytm-rs tell you about new versions instead of updating itself." > "$pkg/usr/lib/ytm-rs/deb.txt"
+install -Dm755 "$bin" "$pkg/usr/lib/music-room/music-room"
+echo "Installed from the .deb. This file has music-room tell you about new versions instead of updating itself." > "$pkg/usr/lib/music-room/deb.txt"
 mkdir -p "$pkg/usr/bin"
-ln -s ../lib/ytm-rs/ytm-rs "$pkg/usr/bin/ytm-rs"
-install -Dm644 "$root/linux/ytm-rs.desktop" "$pkg/usr/share/applications/ytm-rs.desktop"
-install -Dm644 "$root/assets/icon/icon.png" "$pkg/usr/share/icons/hicolor/256x256/apps/ytm-rs.png"
-install -Dm644 "$root/LICENSE" "$pkg/usr/share/doc/ytm-rs/copyright"
-install -Dm644 "$root/linux/LICENSE-openssl.txt" "$pkg/usr/share/doc/ytm-rs/LICENSE-openssl.txt"
-chmod 644 "$pkg/usr/lib/ytm-rs/deb.txt"
+ln -s ../lib/music-room/music-room "$pkg/usr/bin/music-room"
+install -Dm644 "$root/linux/music-room.desktop" "$pkg/usr/share/applications/music-room.desktop"
+install -Dm644 "$root/assets/icon/icon.png" "$pkg/usr/share/icons/hicolor/256x256/apps/music-room.png"
+install -Dm644 "$root/LICENSE" "$pkg/usr/share/doc/music-room/copyright"
+install -Dm644 "$root/linux/LICENSE-openssl.txt" "$pkg/usr/share/doc/music-room/LICENSE-openssl.txt"
+chmod 644 "$pkg/usr/lib/music-room/deb.txt"
 
 # The libraries it links, at the versions it was built against. The tray's
 # appindicator is loaded at run time, so it's added by hand. desktop-file-utils
-# builds the MIME cache that `ytm-rs://` links are found through. Recognize song
+# builds the MIME cache that `music-room://` links are found through. Recognize song
 # records with pulseaudio-utils' parec (no library linked: it's only recommended).
 mkdir -p "$work/debian"
-printf 'Source: ytm-rs\n\nPackage: ytm-rs\nArchitecture: any\n' > "$work/debian/control"
-shlibs=$(cd "$work" && dpkg-shlibdeps -O "$pkg/usr/lib/ytm-rs/ytm-rs" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')
+printf 'Source: music-room\n\nPackage: music-room\nArchitecture: any\n' > "$work/debian/control"
+shlibs=$(cd "$work" && dpkg-shlibdeps -O "$pkg/usr/lib/music-room/music-room" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')
 [ -n "$shlibs" ] || { echo "dpkg-shlibdeps found no libraries"; exit 1; }
 depends="$shlibs, libayatana-appindicator3-1 | libappindicator3-1, desktop-file-utils"
 
 mkdir -p "$pkg/DEBIAN"
 cat > "$pkg/DEBIAN/control" <<EOF
-Package: ytm-rs
+Package: music-room
 Version: $epoch$debver
 Architecture: $arch
-Maintainer: grapedjuice <82706397+grapedjuice@users.noreply.github.com>
+Maintainer: duynguyen1105 <58038137+duynguyen1105@users.noreply.github.com>
 Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
 Depends: $depends
 Recommends: pulseaudio-utils
 Section: sound
 Priority: optional
-Homepage: https://github.com/grapedjuice/ytm-rs
+Homepage: https://github.com/duynguyen1105/music-room-desktop
 Description: Native YouTube Music client
  A fast, native YouTube Music client.
 EOF
 
 mkdir -p "$out"
-deb="$out/ytm-rs_${filever}_$arch.deb"
+deb="$out/music-room_${filever}_$arch.deb"
 dpkg-deb --build --root-owner-group "$pkg" "$deb"
 echo "Built $deb"

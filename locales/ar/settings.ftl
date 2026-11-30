@@ -127,7 +127,7 @@ settings-0-db = 0 dB
 ## Playback speed
 
 settings-playback-speed = سرعة التشغيل
-settings-playback-speed-desc = تشغيل الأغاني أسرع أو أبطأ، وأيضًا من زر في شريط المشغّل. وتبقى الكلمات متزامنة. يعود إلى 1× مع كل بدء لتشغيل ytm-rs.
+settings-playback-speed-desc = تشغيل الأغاني أسرع أو أبطأ، وأيضًا من زر في شريط المشغّل. وتبقى الكلمات متزامنة. يعود إلى 1× مع كل بدء لتشغيل Music Room.
 settings-speed = السرعة
 settings-keep-pitch = الحفاظ على طبقة الصوت
 settings-keep-pitch-desc = أسرع أو أبطأ دون أن يصبح الصوت أعلى أو أخفض طبقةً. عند إيقافه، تتغير الطبقة مع السرعة، مثل الأسطوانة.
@@ -274,19 +274,15 @@ settings-keep-on-top-wayland-restart-desc = تتغيّر النافذة بدءً
 
 ## App icon
 
-settings-app-icon-note-linux = يغيّر الأيقونة في قائمة التطبيقات وعلى النافذة وفي شريط النظام
-settings-app-icon-note = يغيّر الأيقونة على النافذة وشريط المهام وشريط النظام وقائمة ابدأ
 settings-app-icon = أيقونة التطبيق
 settings-preview = معاينة
-settings-preview-desc = شكلها على شريط المهام وفي شريط النظام.
-settings-app-icon-named = أيقونة التطبيق: { $name }
 
 ## Connections
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = السماح لإضافة Stream Deck على هذا الجهاز بالتحكم في التشغيل.
 settings-lastfm-connected = إرسال سجل ما تشغّله إلى ملف { $name } الشخصي.
-settings-lastfm-allow = اسمح لـ ytm-rs في صفحة Last.fm التي فُتحت في متصفحك.
+settings-lastfm-allow = اسمح لـ Music Room في صفحة Last.fm التي فُتحت في متصفحك.
 settings-lastfm-desc = إرسال سجل ما تشغّله إلى ملفك الشخصي على Last.fm.
 settings-disconnect = قطع الاتصال
 settings-connect = اتصال
@@ -327,7 +323,7 @@ settings-song-notifications-unavailable = يتطلب التطبيق المثبّ
 settings-song-notifications = إشعارات الأغاني
 settings-close-to-tray-restart-desc = على Wayland، لا يمكن إخفاء النافذة في شريط النظام وإظهارها مجددًا إلا بعد إعادة التشغيل. وحتى ذلك الحين، يقوم الزر × بتصغيرها.
 settings-title-bar = شريط العنوان
-settings-title-bar-desc = الجهة التي ترسم شريط عنوان النافذة وأزرارها. يستخدم الخيار التلقائي شريط ytm-rs عندما لا ترسم بيئة سطح المكتب شريطًا (مثل GNOME على Wayland).
+settings-title-bar-desc = الجهة التي ترسم شريط عنوان النافذة وأزرارها. يستخدم الخيار التلقائي شريط Music Room عندما لا ترسم بيئة سطح المكتب شريطًا (مثل GNOME على Wayland).
 settings-title-bar-restart-desc = يتغيّر شريط العنوان بدءًا من التشغيل التالي.
 settings-collapse-sidebar = طيّ الشريط الجانبي
 settings-collapse-sidebar-desc = عرض الأيقونات فقط في الشريط الجانبي للنوافذ الضيقة. يقوم زر القائمة في أعلاه بالدور نفسه.
@@ -379,11 +375,11 @@ settings-proxy = الوكيل
 settings-proxy-use-system = استخدام إعدادات Windows
 settings-proxy-use-system-system = استخدام إعدادات النظام
 settings-proxy-off = بدون وكيل
-settings-proxy-desc = إرسال كل ما يجلبه ytm-rs عبر وكيل: الأغاني، الكلمات، تسجيل الدخول، والاستماع معًا.
+settings-proxy-desc = إرسال كل ما يجلبه Music Room عبر وكيل: الأغاني، الكلمات، تسجيل الدخول، والاستماع معًا.
 settings-proxy-windows-uses = نظام Windows مضبوط لاستخدام { $proxy }.
-settings-proxy-windows-none = نظام Windows غير مضبوط لاستخدام وكيل، لذا يتصل ytm-rs مباشرةً.
+settings-proxy-windows-none = نظام Windows غير مضبوط لاستخدام وكيل، لذا يتصل Music Room مباشرةً.
 settings-proxy-environment-sets = تعيّن متغيرات البيئة { $proxy }.
-settings-proxy-environment-none = لم يتم ضبط HTTPS_PROXY أو ALL_PROXY، لذا يتصل ytm-rs مباشرةً.
+settings-proxy-environment-none = لم يتم ضبط HTTPS_PROXY أو ALL_PROXY، لذا يتصل Music Room مباشرةً.
 settings-windows-proxy = وكيل Windows
 settings-system-proxy = وكيل النظام
 settings-proxy-address = عنوان الوكيل
@@ -443,7 +439,7 @@ settings-updates-dev-build = تعمل التحديثات فقط في التطب�
 settings-checking-for-updates = جارٍ التحقق من وجود تحديثات…
 settings-up-to-date = لديك أحدث إصدار ({ $version }).
 settings-update-downloading = جارٍ تنزيل { $version }… { $percent }%
-settings-update-ready = الإصدار { $version } جاهز. سيتم تثبيته عند إغلاق ytm-rs.
+settings-update-ready = الإصدار { $version } جاهز. سيتم تثبيته عند إغلاق Music Room.
 settings-update-available = متوفر الإصدار { $version }. { $step }
 settings-update-failed = يعذّر التحقق من وجود تحديثات: { $error }
 settings-update-rate-limited = { $minutes ->
@@ -466,7 +462,7 @@ settings-restart-to-update = إعادة التشغيل للتحديث
 settings-download = تنزيل
 settings-check-now = التحقق الآن
 settings-another-copy = نسخة أخرى
-settings-another-copy-desc = تطبيق ytm-rs مثبّت أيضًا من { $kind }. لإزالة تلك النسخة، شغّل { $cmd }
+settings-another-copy-desc = تطبيق Music Room مثبّت أيضًا من { $kind }. لإزالة تلك النسخة، شغّل { $cmd }
 settings-whats-new = ما الجديد
 settings-whats-new-in = ما الجديد في { $version }
 

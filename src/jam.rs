@@ -28,6 +28,11 @@ use crate::model::Track;
 const SERVER: &str = "wss://music-room-duynguyen.fly.dev";
 const WEB: &str = "https://music-room-duynguyen.fly.dev";
 
+/// The web page's host, for telling its room links apart.
+pub fn web_host() -> &'static str {
+    WEB.trim_start_matches("https://")
+}
+
 /// Room codes: no 0/O, 1/I/L, so they survive being read out loud.
 pub const ALPHABET: &str = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 pub const CODE_LEN: usize = 6;

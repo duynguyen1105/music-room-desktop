@@ -1,6 +1,5 @@
 //! Discord, Last.fm, ListenBrainz, remote control, the system media controls, the app icon, updates and the tray.
 
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -98,7 +97,7 @@ impl App {
     /// The window's title, which the taskbar and Alt+Tab show: the current song, or the
     /// app's name with none. Named like a browser's picture in picture while the mini
     /// player is the video: Wayland lets no app put itself above others, but a KDE window
-    /// rule for that title (and the app, ytm-rs) can.
+    /// rule for that title (and the app, music-room) can.
     pub(super) fn sync_title(&mut self, ctx: &egui::Context) {
         let want = if self.mini.active() && super::mini::video_active() {
             crate::tr!("player-pip").to_owned()
@@ -323,25 +322,6 @@ impl App {
         if self.lastfm_user.is_none() {
             self.scrobble = None;
         }
-    }
-
-    /// Switch the window, tray and shortcuts to another icon.
-    pub(crate) fn set_app_icon(&mut self, ctx: &egui::Context, id: &'static str) {
-        if id == self.app_icon {
-            return;
-        }
-        self.app_icon = id;
-        let v = crate::appicon::get(id);
-        crate::appicon::save(self.backend.data_dir(), id);
-        if cfg!(windows) {
-            crate::appicon::set_window_icon(v);
-        } else if let Some(icon) = v.icon_data() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(Arc::new(icon))));
-        }
-        crate::appicon::sync_shortcuts(id, self.backend.data_dir());
-        // `tray_window` makes it again with the new icon.
-        self.tray = None;
-        log::info!("app icon: {id}");
     }
 
     /// Automatic update checks: shortly after launch, then every six hours.
@@ -584,7 +564,7 @@ fn window_title(song: Option<(&str, String)>) -> String {
     match song {
         Some((title, artist)) if !artist.is_empty() => format!("{title} – {artist}"),
         Some((title, _)) if !title.is_empty() => title.to_owned(),
-        _ => "YT Music".to_owned(),
+        _ => "Music Room".to_owned(),
     }
 }
 
@@ -623,8 +603,8 @@ mod tests {
     fn window_title_is_the_song() {
         assert_eq!(window_title(Some(("Get Lucky", "Daft Punk".to_owned()))), "Get Lucky – Daft Punk");
         assert_eq!(window_title(Some(("Get Lucky", String::new()))), "Get Lucky");
-        assert_eq!(window_title(Some(("", String::new()))), "YT Music");
-        assert_eq!(window_title(None), "YT Music");
+        assert_eq!(window_title(Some(("", String::new()))), "Music Room");
+        assert_eq!(window_title(None), "Music Room");
     }
 
     #[test]

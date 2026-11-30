@@ -238,7 +238,7 @@ mod os {
                 }
                 if keep == Keep::Display {
                     let screensaver = bus.with_proxy(SCREENSAVER, "/org/freedesktop/ScreenSaver", TIMEOUT);
-                    match screensaver.method_call(SCREENSAVER, "Inhibit", ("YT Music", reason())) {
+                    match screensaver.method_call(SCREENSAVER, "Inhibit", ("Music Room", reason())) {
                         Ok((cookie,)) => self.screensaver = Some(cookie),
                         Err(e) => log::debug!("keep awake: no screensaver: {e}"),
                     }
@@ -246,7 +246,7 @@ mod os {
             }
             let logind = Connection::new_system().and_then(|c| {
                 c.with_proxy("org.freedesktop.login1", "/org/freedesktop/login1", TIMEOUT)
-                    .method_call("org.freedesktop.login1.Manager", "Inhibit", ("idle", "YT Music", reason(), "block"))
+                    .method_call("org.freedesktop.login1.Manager", "Inhibit", ("idle", "Music Room", reason(), "block"))
                     .map(|(fd,)| fd)
             });
             match logind {
@@ -283,7 +283,7 @@ mod os {
         };
         // The request's path follows from its token, so the answer is listened for before
         // the call: a quick refusal can't come first and go unheard.
-        let token = format!("ytm_rs_{}", TOKENS.fetch_add(1, Ordering::Relaxed));
+        let token = format!("music_room_{}", TOKENS.fetch_add(1, Ordering::Relaxed));
         let sender = bus.unique_name().trim_start_matches(':').replace('.', "_");
         let expected = Path::new(format!("/org/freedesktop/portal/desktop/request/{sender}/{token}")).map_err(|e| dbus::Error::new_failed(&e))?;
         matches.push(listen(expected.clone())?);

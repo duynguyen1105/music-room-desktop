@@ -110,7 +110,7 @@ fn run(stop: &AtomicBool, tx: &Tx) -> Result<(), Problem> {
     let rate = super::signature::SAMPLE_RATE;
     // Not installed (pulseaudio-utils; libpulse on Arch).
     let mut child = Command::new("parec")
-        .args(["--device=@DEFAULT_MONITOR@", "--raw", "--format=float32le", "--channels=1", "--latency-msec=50", "--client-name=ytm-rs"])
+        .args(["--device=@DEFAULT_MONITOR@", "--raw", "--format=float32le", "--channels=1", "--latency-msec=50", "--client-name=music-room"])
         .arg(format!("--rate={rate}"))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -176,7 +176,7 @@ mod tests {
 
     /// Records a second of what plays (silence will do, but not on Windows, where WASAPI
     /// sends nothing for it), and stops when asked. Run alone:
-    /// `cargo test --bin ytm-rs -- --ignored recognize::capture::tests::records --nocapture`
+    /// `cargo test --bin music-room -- --ignored recognize::capture::tests::records --nocapture`
     #[test]
     #[ignore]
     fn records() {
