@@ -7,7 +7,7 @@
 
 use std::sync::Mutex;
 
-use crate::jam::normalize_code as normalize;
+use crate::jam::code_only as normalize;
 
 static PENDING: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// A plain later launch asked for the window (see `forward_show`).
@@ -107,7 +107,7 @@ fn pipe_name() -> String {
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
         .collect();
-    format!(r"\\.\pipe\ytm-rs-jam-{user}{}", profile_suffix())
+    format!(r"\\.\pipe\music-room-jam-{user}{}", profile_suffix())
 }
 
 /// Empty, or `-HASH` of a dev profile's `YTM_DATA_DIR`.
@@ -190,7 +190,7 @@ mod unix {
 
     /// The socket and its lock file in `dir`.
     pub(super) fn paths(dir: &Path) -> (PathBuf, PathBuf) {
-        let name = format!("ytm-rs-jam{}", super::profile_suffix());
+        let name = format!("music-room-jam{}", super::profile_suffix());
         (dir.join(format!("{name}.sock")), dir.join(format!("{name}.lock")))
     }
 

@@ -22,16 +22,19 @@ use tokio_tungstenite::tungstenite::Message;
 
 use crate::model::Track;
 
-/// The relay. `YTM_JAM_SERVER` overrides it (e.g. `ws://127.0.0.1:8787` for `wrangler dev`).
-const SERVER: &str = "wss://ytm-rs-jam.grapedjuice.workers.dev";
+/// The Music Room server (music-room-duynguyen on Fly.io), which hosts every room itself: a jam here is the
+/// same room as the web page at `WEB/<room>`, and the app is always a guest allowed to do everything.
+/// `YTM_JAM_SERVER` overrides it (e.g. `ws://localhost:3123` for a local server).
+const SERVER: &str = "wss://music-room-duynguyen.fly.dev";
+const WEB: &str = "https://music-room-duynguyen.fly.dev";
 
 /// Room codes: no 0/O, 1/I/L, so they survive being read out loud.
 pub const ALPHABET: &str = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 pub const CODE_LEN: usize = 6;
 
-/// Link that opens the app (through the website) and joins the room.
+/// The room's web page, which friends without the app open in a browser (codes are lowercase there).
 pub fn share_link(code: &str) -> String {
-    format!("https://grapedjuice.github.io/ytm-rs/jam/?c={code}")
+    format!("{WEB}/{}", code.to_ascii_lowercase())
 }
 
 /// A fresh random room code.
@@ -51,10 +54,22 @@ pub fn new_code() -> String {
         .collect()
 }
 
-/// `code` cleaned up (case, spaces, dashes) if it's a valid room code.
-pub fn normalize_code(code: &str) -> Option<String> {
+/// `code` cleaned up (case, spaces, dashes) if it's a room code. Deep links take only these.
+pub fn code_only(code: &str) -> Option<String> {
     let c: String = code.chars().filter(|c| !c.is_whitespace() && *c != '-').collect::<String>().to_ascii_uppercase();
     (c.len() == CODE_LEN && c.chars().all(|ch| ALPHABET.contains(ch))).then_some(c)
+}
+
+/// `code` cleaned up if it's a room: a code (case, spaces and dashes don't matter), or a web room's
+/// name or link (`friday-night`, `https://music-room-duynguyen.fly.dev/friday-night`).
+pub fn normalize_code(code: &str) -> Option<String> {
+    if let Some(c) = code_only(code) {
+        return Some(c);
+    }
+    // A link's last path segment; the server takes [a-z0-9-] names, up to 64 long.
+    let path = code.trim().split(['?', '#']).next()?.trim_end_matches('/');
+    let name = path.rsplit('/').next()?.to_ascii_lowercase();
+    (!name.is_empty() && name.len() <= 64 && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')).then_some(name)
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -78,6 +93,9 @@ pub struct RoomState {
     /// Position in ms at `ts`.
     pub pos: u64,
     pub playing: bool,
+    /// The room's playback speed for everyone (Music Room); none: normal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate: Option<f32>,
 }
 
 /// Where playback is, without the queue (the host's periodic heartbeat).
@@ -86,14 +104,38 @@ pub struct Tick {
     pub vid: String,
     pub pos: u64,
     pub playing: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate: Option<f32>,
 }
 
 impl Tick {
-    /// Position now, given when (locally) it was at `pos`.
+    /// Position now, given when (locally) it was at `pos`, at the room's speed.
     pub fn position_at(&self, at: Instant) -> Duration {
         let pos = Duration::from_millis(self.pos);
-        if self.playing { pos + at.elapsed() } else { pos }
+        if self.playing { pos + at.elapsed().mul_f32(self.rate.unwrap_or(1.0)) } else { pos }
     }
+}
+
+/// A line in the room's chat (shared with the web page). The DJ's replies and join/leave notices are `bot`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ChatMsg {
+    /// None for join/leave notices, which can't be reacted to.
+    pub id: Option<String>,
+    pub by: String,
+    pub text: String,
+    pub bot: bool,
+    #[serde(default)]
+    pub reactions: HashMap<String, Reaction>,
+}
+
+/// One emoji's reactions on a message, as this listener sees them (worked out by the server).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Reaction {
+    pub n: u32,
+    /// We reacted with it.
+    pub mine: bool,
+    /// Everyone else who did.
+    pub others: Vec<String>,
 }
 
 /// What a guest asks the host to do.
@@ -134,6 +176,11 @@ pub enum Event {
     /// The connection is gone for good: a reason to show.
     Closed(String),
     Reconnecting,
+    /// Someone wrote in the chat (or the DJ answered).
+    Chat(ChatMsg),
+    /// The recent chat, on joining.
+    History(Vec<ChatMsg>),
+    Reactions { id: String, reactions: HashMap<String, Reaction> },
 }
 
 enum Out {
@@ -206,6 +253,22 @@ impl Jam {
         self.send(serde_json::json!({ "t": "end" }));
     }
 
+    /// Say something in the room's chat. Links and /commands work as on the web page.
+    pub fn chat(&self, text: &str) {
+        self.send(serde_json::json!({ "t": "chat", "text": text }));
+    }
+
+    /// React to a chat message with an emoji (again: take it back).
+    pub fn react(&self, id: &str, emoji: &str) {
+        self.send(serde_json::json!({ "t": "react", "id": id, "emoji": emoji }));
+    }
+
+    /// Guest: the room's song played to its end here (`pos` ms in). The room moves on when no browser
+    /// in it says so first; the server takes it only for the song playing, near where it is.
+    pub fn ended(&self, vid: &str, pos: u64) {
+        self.send(serde_json::json!({ "t": "ended", "vid": vid, "pos": pos }));
+    }
+
     pub fn leave(&self) {
         let _ = self.out.send(Out::Leave);
     }
@@ -243,6 +306,9 @@ enum In {
     Pong { c: i64, s: i64 },
     Error { code: String, msg: Option<String> },
     Ended,
+    Chat(ChatMsg),
+    History { msgs: Vec<ChatMsg> },
+    Reactions { id: String, reactions: HashMap<String, Reaction> },
 }
 
 impl In {
@@ -510,6 +576,9 @@ impl Conn {
                             }
                         }
                         In::Ended => return End::Done(Some(crate::tr!("jam-host-ended").to_owned())),
+                        In::Chat(m) => self.emit(Event::Chat(m)),
+                        In::History { msgs } => self.emit(Event::History(msgs)),
+                        In::Reactions { id, reactions } => self.emit(Event::Reactions { id, reactions }),
                     }
                 }
             }
@@ -528,8 +597,13 @@ mod tests {
             assert_eq!(normalize_code(&c).as_deref(), Some(c.as_str()));
         }
         assert_eq!(normalize_code(" abc-234 ").as_deref(), Some("ABC234"));
-        assert_eq!(normalize_code("ABC23O"), None);
-        assert_eq!(normalize_code("ABC2345"), None);
+        // Anything else that is a web room's name or link is that room.
+        assert_eq!(normalize_code("Friday-Night").as_deref(), Some("friday-night"));
+        assert_eq!(normalize_code("https://music-room-duynguyen.fly.dev/friday-night/?x=1#y").as_deref(), Some("friday-night"));
+        assert_eq!(normalize_code("ABC23O").as_deref(), Some("abc23o"));
+        assert_eq!(normalize_code("nhạc"), None);
+        assert_eq!(normalize_code(" "), None);
+        assert_eq!(normalize_code(&"a".repeat(65)), None);
     }
 
     #[test]
@@ -574,5 +648,22 @@ mod tests {
         assert!(matches!(m, In::Req { cmd: Cmd::Seek { pos: 3000 }, .. }));
         let m: In = serde_json::from_str(r#"{"t":"welcome","you":"a","host":"a","control":false,"members":[{"id":"a","name":"Sam"}],"state":null,"tick":null,"now":1}"#).unwrap();
         assert!(matches!(m, In::Welcome { .. }));
+        // Music Room's extensions: the chat, its history on joining, and reactions as this listener sees them.
+        let m: In = serde_json::from_str(r#"{"t":"chat","id":"m1","by":"An","text":"hi @Sam","bot":false,"at":1,"reactions":{"🔥":{"n":2,"mine":true,"others":["Bình"]}}}"#).unwrap();
+        let In::Chat(c) = m else { panic!("not a chat line") };
+        assert_eq!((c.id.as_deref(), c.by.as_str(), c.reactions["🔥"].n, c.reactions["🔥"].mine), (Some("m1"), "An", 2, true));
+        let m: In = serde_json::from_str(r#"{"t":"history","msgs":[{"id":null,"by":"DJ","text":"👋 An joined","bot":true,"at":1,"reactions":{}}]}"#).unwrap();
+        assert!(matches!(m, In::History { msgs } if msgs.len() == 1 && msgs[0].bot && msgs[0].id.is_none()));
+        let m: In = serde_json::from_str(r#"{"t":"state","queue":[],"index":0,"by":{},"owner":{},"vid":"","pos":0,"playing":false,"rate":1.5,"ts":2}"#).unwrap();
+        assert!(matches!(m, In::State(Stamped { v: RoomState { rate: Some(1.5), .. }, .. })));
+    }
+
+    #[test]
+    fn a_faster_room_moves_faster() {
+        let tick = |rate| Tick { vid: "dQw4w9WgXcQ".into(), pos: 10_000, playing: true, rate };
+        let two_secs_ago = Instant::now() - Duration::from_secs(2);
+        let at = |t: Tick| t.position_at(two_secs_ago).as_millis() / 100; // tenths of a second
+        assert_eq!(at(tick(None)), 120);
+        assert_eq!(at(tick(Some(1.5))), 130);
     }
 }

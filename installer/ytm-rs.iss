@@ -5,10 +5,10 @@
 ; ARM64: cargo build --release --target aarch64-pc-windows-msvc, then
 ;   iscc /DArm64 installer\ytm-rs.iss  ->  ytm-rs-setup-<version>-arm64.exe
 
-#define AppName "ytm-rs"
+#define AppName "Music Room"
 ; A nightly build passes its own: iscc /DAppVersion=0.2.34-nightly.20261110
 #ifndef AppVersion
-  #define AppVersion "0.4.0"
+  #define AppVersion "0.5.0"
 #endif
 #define AppExe "ytm-rs.exe"
 #ifdef Arm64
@@ -22,12 +22,13 @@
 #endif
 
 [Setup]
-AppId={{6E0B7C4A-2D1F-4C8E-9B3A-7F5D1E2A9C40}
+; Music Room's own id (not ytm-rs's), so it installs beside ytm-rs instead of over it.
+AppId={{39C996A5-48F3-4A8D-80ED-9AC7DB73736F}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=grapedjuice
-AppPublisherURL=https://github.com/grapedjuice/ytm-rs
-AppSupportURL=https://github.com/grapedjuice/ytm-rs/issues
+AppPublisher=duynguyen1105
+AppPublisherURL=https://github.com/duynguyen1105/music-room-desktop
+AppSupportURL=https://github.com/duynguyen1105/music-room-desktop/issues
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -77,7 +78,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [UninstallDelete]
 ; Installers downloaded by the in-app updater.
-Type: filesandordirs; Name: "{userappdata}\ytm-rs\data\updates"
+Type: filesandordirs; Name: "{userappdata}\music-room\data\updates"
 ; The app's own Start menu shortcut on an all-users install, for a custom app icon.
 Type: files; Name: "{userprograms}\{#AppName}\{#AppName}.lnk"
 Type: dirifempty; Name: "{userprograms}\{#AppName}"

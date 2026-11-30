@@ -59,9 +59,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
-const ALL_RELEASES: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases";
-const BY_TAG: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases/tags/v";
-pub const RELEASES: &str = "https://github.com/grapedjuice/ytm-rs/releases";
+// Music Room's releases (this fork), never ytm-rs's: an update from there would replace the app with one
+// that has no room chat and joins another server.
+const ALL_RELEASES: &str = "https://api.github.com/repos/duynguyen1105/music-room-desktop/releases";
+const BY_TAG: &str = "https://api.github.com/repos/duynguyen1105/music-room-desktop/releases/tags/v";
+pub const RELEASES: &str = "https://github.com/duynguyen1105/music-room-desktop/releases";
 
 /// The first argument of the staged helper (see [`apply_main`]).
 const APPLY_FLAG: &str = "--apply-update";

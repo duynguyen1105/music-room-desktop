@@ -597,16 +597,17 @@ impl App {
         self.audio.set_eq(self.eq_on, &self.eq_gains, self.eq_no_clip);
     }
 
-    /// Every frame: a jam starting or ending changes it too. Normal in a jam, where
-    /// everyone hears the same song at the same moment. Fast with the pitch kept, the
-    /// transpose can only go so low; it's held there, so what's shown is what's heard.
+    /// Every frame: a jam starting or ending changes it too. In a jam everyone hears the same song
+    /// at the same moment, at the room's speed (the pitch kept, as a browser plays it). Fast with the
+    /// pitch kept, the transpose can only go so low; it's held there, so what's shown is what's heard.
     pub(super) fn sync_tempo(&mut self) {
-        let normal = self.jam.active() || !self.tempo_on;
+        let jam = self.jam.active();
+        let normal = jam || !self.tempo_on;
         if !normal {
             self.transpose = self.transpose.max(crate::audio::tempo::lowest_semitones(self.speed, self.keep_pitch));
         }
-        self.audio.set_speed(if normal { 1.0 } else { self.speed });
-        self.audio.set_keep_pitch(self.keep_pitch);
+        self.audio.set_speed(if jam { self.jam.rate() } else if normal { 1.0 } else { self.speed });
+        self.audio.set_keep_pitch(jam || self.keep_pitch);
         self.audio.set_pitch(if normal { 0 } else { self.transpose });
     }
 

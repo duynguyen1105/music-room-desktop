@@ -12,7 +12,7 @@ use super::pages::{divider, page_title, section_label, setting_row, settings_car
 use super::widgets::{icon_at, pill};
 use super::{Action, App, Page};
 use crate::audio::AudioCmd;
-use crate::jam::{Cmd, Event, Jam, Member, RoomState, Tick};
+use crate::jam::{ChatMsg, Cmd, Event, Jam, Member, RoomState, Tick};
 use crate::model::Target;
 use crate::theme::{self, icon};
 
@@ -62,6 +62,11 @@ pub struct Session {
     /// The name others see (saved); empty: the account's name.
     pub name: String,
     error: Option<String>,
+    /// The room's chat, oldest first (shared with the web page), and what's typed.
+    chat: Vec<ChatMsg>,
+    chat_input: String,
+    /// No beep for others' messages, no voice for an @mention (kept between rooms).
+    chat_muted: bool,
 
     // host
     /// Fingerprint of the last state sent, and where playback was then.
@@ -103,6 +108,14 @@ impl Session {
         self.guest() && !self.control
     }
 
+    /// The room's playback speed, which a guest plays at too (1 outside a room).
+    pub fn rate(&self) -> f32 {
+        if !self.guest() {
+            return 1.0;
+        }
+        self.last.as_ref().and_then(|(t, _)| t.rate).unwrap_or(1.0)
+    }
+
     /// The room's code, once it has let you in.
     pub fn code(&self) -> Option<&str> {
         self.conn.as_ref().filter(|_| self.welcomed).map(|c| c.code.as_str())
@@ -133,11 +146,12 @@ fn my_name(app: &App) -> String {
         .unwrap_or_else(|| crate::tr!("jam-guest").to_owned())
 }
 
-/// A new session, keeping what the page holds (the typed code, the name).
+/// A new session, keeping what the page holds (the typed code, the name, chat sounds on or off).
 fn fresh(app: &mut App, created: bool) {
     let code_input = std::mem::take(&mut app.jam.code_input);
     let name = std::mem::take(&mut app.jam.name);
-    app.jam = Session { created, code_input, name, queue: true, load_ms: 800, ..Default::default() };
+    let chat_muted = app.jam.chat_muted;
+    app.jam = Session { created, code_input, name, queue: true, load_ms: 800, chat_muted, ..Default::default() };
 }
 
 pub fn start(app: &mut App) {
@@ -191,8 +205,8 @@ pub fn dev_hooks(app: &mut App) {
 
 /// Dev hook: YTM_JAM_SCRIPT="<secs>:<action>,…" presses buttons at those app times, as
 /// whoever this instance is (a guest's go to the host as requests). Actions: skip, prev,
-/// toggle, seek=<secs>, add=<videoId> (titled with it), control=on|off, queue=on|off, and
-/// the host's order=added|listener and shuffle.
+/// toggle, seek=<secs>, add=<videoId> (titled with it), control=on|off, queue=on|off, the
+/// host's order=added|listener and shuffle, and say=<text> in the room's chat.
 pub fn dev_script(app: &mut App, ctx: &egui::Context, now: f64) {
     let Some(script) = super::dev_var("YTM_JAM_SCRIPT") else { return };
     for (i, step) in script.split(',').enumerate() {
@@ -226,6 +240,11 @@ pub fn dev_script(app: &mut App, ctx: &egui::Context, now: f64) {
             a if a.starts_with("seek=") => {
                 if let Ok(s) = a[5..].parse() {
                     app.apply(Action::Seek(s));
+                }
+            }
+            a if a.starts_with("say=") => {
+                if let Some(c) = &app.jam.conn {
+                    c.chat(&a[4..]);
                 }
             }
             _ => {}
@@ -335,6 +354,31 @@ fn on_event(app: &mut App, e: Event) {
                 app.toast(msg);
             }
         }
+        Event::History(msgs) => s.chat = msgs,
+        Event::Chat(m) => {
+            let me = my_name(app).to_lowercase();
+            let mine = !m.bot && m.by.to_lowercase() == me;
+            // A link or a /command is for the DJ, not for people: no sound for those.
+            let talk = !m.text.trim_start().starts_with('/') && !m.text.contains("://");
+            let mention = !mine && !m.bot && m.text.to_lowercase().contains(&format!("@{me}"));
+            if !app.jam.chat_muted && !mine && !m.bot && talk {
+                chime(mention);
+            }
+            if mention && app.page != Page::Jam {
+                app.toast(format!("{}: {}", m.by, m.text));
+            }
+            let chat = &mut app.jam.chat;
+            chat.push(m);
+            // The server keeps 50; a long session here keeps a little more.
+            if chat.len() > 200 {
+                chat.remove(0);
+            }
+        }
+        Event::Reactions { id, reactions } => {
+            if let Some(m) = s.chat.iter_mut().find(|m| m.id.as_deref() == Some(id.as_str())) {
+                m.reactions = reactions;
+            }
+        }
     }
 }
 
@@ -360,7 +404,7 @@ fn host_tick(app: &App) -> (std::ops::Range<usize>, Tick, u64) {
     vid.hash(&mut h);
     playing.hash(&mut h);
     app.generation.hash(&mut h);
-    (from..to, Tick { vid, pos: pos.as_millis() as u64, playing }, h.finish() | 1)
+    (from..to, Tick { vid, pos: pos.as_millis() as u64, playing, rate: None }, h.finish() | 1)
 }
 
 fn host_state(app: &App, range: std::ops::Range<usize>, tick: &Tick) -> RoomState {
@@ -369,7 +413,7 @@ fn host_state(app: &App, range: std::ops::Range<usize>, tick: &Tick) -> RoomStat
     let ids: std::collections::HashSet<&str> = queue.iter().map(|t| t.id.as_str()).collect();
     let pick = |m: &HashMap<String, String>| m.iter().filter(|(id, _)| ids.contains(id.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
     let (by, owner) = (pick(&app.jam.by), pick(&app.jam.owner));
-    RoomState { queue, index, by, owner, vid: tick.vid.clone(), pos: tick.pos, playing: tick.playing }
+    RoomState { queue, index, by, owner, vid: tick.vid.clone(), pos: tick.pos, playing: tick.playing, rate: None }
 }
 
 fn host_send(app: &mut App) {
@@ -644,7 +688,7 @@ fn set_control(app: &mut App, on: bool, queue: bool) {
 // ----------------------------------------------------------------------- guest
 
 fn apply_state(app: &mut App, state: RoomState, at: Instant) {
-    let tick = Tick { vid: state.vid.clone(), pos: state.pos, playing: state.playing };
+    let tick = Tick { vid: state.vid.clone(), pos: state.pos, playing: state.playing, rate: state.rate };
     app.jam.by = state.by;
     app.jam.owner = state.owner;
     app.queue_source = None;
@@ -670,6 +714,10 @@ fn apply_state(app: &mut App, state: RoomState, at: Instant) {
 fn sync(app: &mut App) {
     let Some((tick, at)) = app.jam.last.clone() else { return };
     if tick.vid.is_empty() {
+        // Nothing here can play (the web page's SoundCloud song, or the queue ran out): stay quiet.
+        if app.jam.loaded.take().is_some() || app.playing() {
+            app.audio.send(AudioCmd::Stop);
+        }
         return;
     }
     // A tick can name a song before its state arrives: wait for the state then.
@@ -719,6 +767,35 @@ fn sync(app: &mut App) {
     }
 }
 
+/// Guest: the room's song finished here. Someone has to tell the room to move on, as the web
+/// page's browsers do; with only apps in the room, that's us (the server ignores late reports).
+pub fn guest_finished(app: &mut App) {
+    let Some((tick, _)) = &app.jam.last else { return };
+    if let Some(c) = &app.jam.conn
+        && !tick.vid.is_empty()
+    {
+        c.ended(&tick.vid, app.audio.status.position().as_millis() as u64);
+    }
+}
+
+/// Chat sounds, played beside the music: a short soft beep for a message, the room's voice
+/// ("Ê má!", the web page's mention sound) for an @mention.
+fn chime(mention: bool) {
+    static VOICE: &[u8] = include_bytes!("../../assets/sounds/ema.mp3");
+    std::thread::spawn(move || {
+        use rodio::Source;
+        let Ok(sink) = rodio::DeviceSinkBuilder::open_default_sink() else { return };
+        let player = rodio::Player::connect_new(sink.mixer());
+        if mention {
+            let Ok(voice) = rodio::Decoder::new(std::io::Cursor::new(VOICE)) else { return };
+            player.set_volume(0.8);
+            player.append(voice);
+        } else {
+            player.append(rodio::source::SineWave::new(660.0).take_duration(Duration::from_millis(180)).fade_out(Duration::from_millis(170)).amplify(0.08));
+        }
+        player.sleep_until_end();
+    });
+}
 fn guest_follow(app: &mut App) {
     // A song we started for the room just began: learn how long that took, and
     // line up with the host.
@@ -860,9 +937,9 @@ fn lobby(app: &mut App, ui: &mut Ui) {
             let edit = ui.put(
                 inner,
                 egui::TextEdit::singleline(&mut app.jam.code_input)
-                    .hint_text(RichText::new("ABC234").color(theme::text_faint()))
+                    .hint_text(RichText::new("ABC234, a room name or its link").color(theme::text_faint()))
                     .font(theme::semibold(16.0))
-                    .char_limit(8)
+                    .char_limit(120)
                     .frame(egui::Frame::NONE)
                     .align(egui::Align2::LEFT_CENTER)
                     .desired_width(inner.width()),
@@ -898,8 +975,9 @@ fn room(app: &mut App, ui: &mut Ui) {
         ui.add_space(16.0);
         dim(ui, if host { crate::tr!("jam-share-code") } else { crate::tr!("jam-you-joined") });
         ui.add_space(6.0);
-        let spaced: String = code.chars().map(|c| c.to_string()).collect::<Vec<_>>().join(" ");
-        ui.label(RichText::new(spaced).font(theme::bold(40.0)).color(theme::text()));
+        // A code reads best letter by letter; a web room's name ("friday-night") as it is.
+        let (shown, size) = if code.len() == crate::jam::CODE_LEN { (code.chars().map(|c| c.to_string()).collect::<Vec<_>>().join(" "), 40.0) } else { (code.clone(), 28.0) };
+        ui.label(RichText::new(shown).font(theme::bold(size)).color(theme::text()));
         if let Some(s) = status {
             ui.horizontal(|ui| {
                 super::widgets::loader(ui);
@@ -921,6 +999,7 @@ fn room(app: &mut App, ui: &mut Ui) {
         ui.add_space(16.0);
     });
 
+    chat(app, ui);
     section_label(ui, crate::tr!("settings-playback"), None);
     settings_card(ui, |ui| {
         if host {
@@ -974,6 +1053,88 @@ fn room(app: &mut App, ui: &mut Ui) {
         }
         ui.add_space(6.0);
     });
+}
+
+/// The room's chat, the same one the web page shows: lines (with their reactions, which a click
+/// adds or takes back) and a box to write in. Links and /commands work as they do on the web.
+fn chat(app: &mut App, ui: &mut Ui) {
+    section_label(ui, "Chat", None);
+    let mut send = None;
+    let mut react = None;
+    settings_card(ui, |ui| {
+        ui.add_space(8.0);
+        let me = my_name(app).to_lowercase();
+        // egui lets a scrolled list shrink to 64 px; a chat needs room for a few lines at least.
+        egui::ScrollArea::vertical().id_salt("jam-chat").max_height(320.0).min_scrolled_height(260.0).auto_shrink([false, true]).stick_to_bottom(true).show(ui, |ui| {
+            if app.jam.chat.is_empty() {
+                dim(ui, "No messages yet. Say hi, or paste a YouTube link to add it.");
+            }
+            for m in &app.jam.chat {
+                if m.bot && m.id.is_none() {
+                    // Joined / left: one quiet line.
+                    ui.label(RichText::new(&m.text).font(theme::regular(12.5)).color(theme::text_faint()));
+                    continue;
+                }
+                let mention = !m.bot && m.by.to_lowercase() != me && m.text.to_lowercase().contains(&format!("@{me}"));
+                ui.add_space(4.0);
+                ui.label(RichText::new(&m.by).font(theme::semibold(13.5)).color(if m.bot { app.accent } else { theme::text() }));
+                ui.add(egui::Label::new(RichText::new(&m.text).font(theme::regular(14.0)).color(if mention { app.accent } else { theme::text() })).wrap());
+                if !m.reactions.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        let mut emojis: Vec<_> = m.reactions.iter().collect();
+                        emojis.sort_by(|a, b| a.0.cmp(b.0));
+                        for (emoji, r) in emojis {
+                            let who = if r.mine { std::iter::once("you".to_owned()).chain(r.others.iter().cloned()).collect::<Vec<_>>() } else { r.others.clone() };
+                            let pill = ui.add(egui::Button::new(RichText::new(format!("{emoji} {}", r.n)).font(theme::semibold(12.5)).color(if r.mine { app.accent } else { theme::text_dim() })).small());
+                            if pill.on_hover_text(format!("{} reacted", who.join(", "))).clicked()
+                                && let Some(id) = &m.id
+                            {
+                                react = Some((id.clone(), emoji.clone()));
+                            }
+                        }
+                    });
+                }
+            }
+        });
+        ui.add_space(8.0);
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), 40.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let go = pill(ui, "Send", None, true).clicked();
+            ui.add_space(10.0);
+            let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
+            ui.painter().rect_filled(rect, 10.0, theme::glass(0.08));
+            let inner = rect.shrink2(vec2(14.0, 4.0));
+            let edit = ui.put(
+                inner,
+                egui::TextEdit::singleline(&mut app.jam.chat_input)
+                    .hint_text(RichText::new("Message the room · @name · paste a link · /help").color(theme::text_faint()))
+                    .font(theme::regular(14.0))
+                    .char_limit(500)
+                    .frame(egui::Frame::NONE)
+                    .align(egui::Align2::LEFT_CENTER)
+                    .desired_width(inner.width()),
+            );
+            let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if (go || enter) && !app.jam.chat_input.trim().is_empty() {
+                send = Some(std::mem::take(&mut app.jam.chat_input));
+                edit.request_focus();
+            }
+        });
+        ui.add_space(6.0);
+        let mut sounds = !app.jam.chat_muted;
+        setting_row(ui, "Chat sounds", Some("A beep for messages, a voice when someone @mentions you"), |ui| {
+            if toggle(ui, &mut sounds, "Chat sounds").changed() {
+                app.jam.chat_muted = !sounds;
+            }
+        });
+    });
+    if let Some(c) = &app.jam.conn {
+        if let Some(text) = send {
+            c.chat(text.trim());
+        }
+        if let Some((id, emoji)) = react {
+            c.react(&id, &emoji);
+        }
+    }
 }
 
 #[cfg(test)]
