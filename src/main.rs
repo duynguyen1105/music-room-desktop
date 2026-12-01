@@ -154,7 +154,10 @@ fn main() -> eframe::Result {
         .with_fullsize_content_view(ui::titlebar_inset())
         .with_titlebar_shown(!ui::titlebar_inset())
         .with_title_shown(!ui::titlebar_inset())
-        .with_icon(appicon::get(appicon::load(&data_dir())).icon_data().expect("bundled icons are valid PNGs"));
+        // macOS: an empty icon, so eframe leaves the Dock the bundle's (the Liquid Glass one on
+        // macOS 26). Any picture set here replaces it while the app runs, drawn full size,
+        // bigger than its neighbours; none at all and eframe sets egui's logo.
+        .with_icon(if cfg!(target_os = "macos") { egui::IconData::default() } else { appicon::get(appicon::load(&data_dir())).icon_data().expect("bundled icons are valid PNGs") });
     if background {
         viewport = viewport.with_position([-4000.0, 0.0]).with_inner_size([1920.0, 1057.0]).with_active(false).with_taskbar(false);
     }
