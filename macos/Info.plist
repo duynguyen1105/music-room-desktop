@@ -10,6 +10,8 @@
 	<string>music-room</string>
 	<key>CFBundleIconFile</key>
 	<string>music-room</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.duynguyen1105.music-room</string>
 	<key>CFBundleInfoDictionaryVersion</key>

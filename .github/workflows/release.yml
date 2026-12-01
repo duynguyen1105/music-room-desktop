@@ -292,6 +292,9 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
+          # The Liquid Glass icon takes Xcode 26's actool; the runner's default may be older.
+          xcode=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$xcode" ] && export DEVELOPER_DIR="$xcode/Contents/Developer"
           bin="target/$ARCH-apple-darwin/release/music-room"
           stage="out/dmg-$ARCH"
           dmg="out/music-room-setup-$VERSION-macos-$ARCH.dmg"

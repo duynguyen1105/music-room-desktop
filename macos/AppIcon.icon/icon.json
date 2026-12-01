@@ -1,0 +1,51 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "automatic-gradient": "extended-srgb:0.10000,0.09000,0.08000,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "automatic-gradient": "extended-srgb:0.06000,0.05100,0.04300,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Cassette",
+      "layers": [
+        {
+          "name": "Window",
+          "image-name": "window.svg",
+          "glass": false
+        },
+        {
+          "name": "Label",
+          "image-name": "label.svg",
+          "glass": false
+        },
+        {
+          "name": "Body",
+          "image-name": "body.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.2
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}
