@@ -454,23 +454,25 @@ pub fn sidebar_collapse(app: &App, ctx: &egui::Context) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// The app's icon (`assets/icon/icon.svg`, 64 units square): the cassette itself as the
-/// tile, drawn into `r`.
+/// The app's icon, the web page's cassette (its `public/favicon.svg`, 64 units square),
+/// drawn into `r`. At this size the cassette fills the tile as the favicon's does; the Dock
+/// icon (`assets/icon/icon.svg`) gives it more room.
 fn cassette(ui: &Ui, r: Rect) {
     let s = r.width() / 64.0;
     let at = |x: f32, y: f32| r.min + vec2(x, y) * s;
     let rect = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(at(x, y), vec2(w, h) * s);
     let (ink, paper) = (Color32::from_rgb(0x0f, 0x0d, 0x0b), Color32::from_rgb(0xef, 0xe6, 0xd4));
     let p = ui.painter();
-    p.rect_filled(r, 14.0 * s, Color32::from_rgb(0xff, 0xb5, 0x50));
-    p.rect_filled(rect(9.0, 13.0, 46.0, 24.0), 4.0 * s, paper);
-    p.rect_filled(rect(9.0, 31.0, 46.0, 6.0), 0.0, Color32::from_rgb(0xff, 0x5a, 0x3c));
-    p.rect_filled(rect(16.0, 17.0, 32.0, 11.0), 5.5 * s, ink);
-    for x in [23.5, 40.5] {
-        p.circle_filled(at(x, 22.5), 3.6 * s, paper);
-        p.circle_filled(at(x, 22.5), 1.3 * s, ink);
+    p.rect_filled(r, 14.0 * s, ink);
+    p.rect_filled(rect(6.0, 14.0, 52.0, 36.0), 6.0 * s, Color32::from_rgb(0xff, 0xb5, 0x47));
+    p.rect_filled(rect(11.0, 18.0, 42.0, 17.0), 3.0 * s, paper);
+    p.rect_filled(rect(11.0, 31.0, 42.0, 4.0), 0.0, Color32::from_rgb(0xff, 0x5a, 0x3c));
+    p.rect_filled(rect(17.0, 21.0, 30.0, 9.0), 4.5 * s, ink);
+    for x in [23.0, 41.0] {
+        p.circle_filled(at(x, 25.5), 3.2 * s, paper);
+        p.circle_filled(at(x, 25.5), 1.1 * s, ink);
     }
-    p.add(egui::Shape::convex_polygon(vec![at(17.0, 64.0), at(21.5, 53.0), at(42.5, 53.0), at(47.0, 64.0)], ink, egui::Stroke::NONE));
+    p.add(egui::Shape::convex_polygon(vec![at(20.0, 50.0), at(23.0, 43.0), at(41.0, 43.0), at(44.0, 50.0)], ink, egui::Stroke::NONE));
 }
 
 /// Whether the top bar starts with the theme's name for the app. Only beside the rail: the
