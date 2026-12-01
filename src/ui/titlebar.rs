@@ -857,6 +857,14 @@ mod mac {
         // SAFETY: AppKit's own views, kept alive by the window for as long as this runs.
         let Some(holder) = (unsafe { close.superview() }).and_then(|bar| unsafe { bar.superview() }) else { return false };
         let Some(frame_view) = (unsafe { holder.superview() }) else { return false };
+        // macOS 26 draws a glass edge along the holder's top and round its corner, transparent
+        // title bar or not. Moved down and over with the buttons, it showed as a light line
+        // across the app. Hidden each time: AppKit may bring it back when it lays out again.
+        for v in holder.subviews().iter() {
+            if !v.isHidden() && v.class().name().to_string_lossy().contains("TitlebarDecorationView") {
+                v.setHidden(true);
+            }
+        }
         // In the window's own coordinates: from its bottom left, up.
         let at = close.convertRect_toView(close.bounds(), None);
         let height = window.frame().size.height;
