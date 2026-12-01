@@ -63,6 +63,8 @@ pub struct Session {
     pub name: String,
     /// This computer's lasting id in rooms (saved), by which the server knows the owner.
     pub uid: String,
+    /// Rooms joined before, the latest first (saved): one click back in, after an update say.
+    pub recent: Vec<String>,
     /// The room's owner (name, and member id while they're in it), whether that's us, and
     /// whether everyone may reorder and remove songs.
     room_owner: Option<String>,
@@ -178,8 +180,16 @@ fn fresh(app: &mut App, created: bool) {
     let code_input = std::mem::take(&mut app.jam.code_input);
     let name = std::mem::take(&mut app.jam.name);
     let uid = std::mem::take(&mut app.jam.uid);
+    let recent = std::mem::take(&mut app.jam.recent);
     let chat_muted = app.jam.chat_muted;
-    app.jam = Session { created, code_input, name, uid, queue: true, edit: true, load_ms: 800, chat_muted, ..Default::default() };
+    app.jam = Session { created, code_input, name, uid, recent, queue: true, edit: true, load_ms: 800, chat_muted, ..Default::default() };
+}
+
+/// Put `code` first in the recent rooms, once, keeping the latest few.
+fn remember(recent: &mut Vec<String>, code: &str) {
+    recent.retain(|c| c != code);
+    recent.insert(0, code.to_owned());
+    recent.truncate(8);
 }
 
 pub fn start(app: &mut App) {
@@ -328,6 +338,9 @@ fn on_event(app: &mut App, e: Event) {
             s.control = control;
             s.queue = queue;
             s.members = members;
+            if let Some(code) = s.conn.as_ref().map(|c| c.code.clone()) {
+                remember(&mut s.recent, &code);
+            }
             // Send our state straight away when hosting.
             s.sent_sig = 0;
             if !rejoin && s.created {
@@ -953,6 +966,7 @@ fn dim(ui: &mut Ui, text: &str) {
 
 fn lobby(app: &mut App, ui: &mut Ui) {
     dim(ui, crate::tr!("jam-intro"));
+    recent_rooms(app, ui);
     section_label(ui, crate::tr!("jam-start"), None);
     settings_card(ui, |ui| {
         let hint = app.account_name.clone().unwrap_or_else(|| crate::tr!("jam-guest").to_owned());
@@ -1016,6 +1030,37 @@ fn lobby(app: &mut App, ui: &mut Ui) {
         }
         ui.add_space(14.0);
     });
+}
+
+/// The rooms joined before: Join goes back in, ✕ takes one off the list.
+fn recent_rooms(app: &mut App, ui: &mut Ui) {
+    if app.jam.recent.is_empty() {
+        return;
+    }
+    section_label(ui, crate::tr!("jam-recent"), None);
+    let (mut go, mut forget) = (None, None);
+    settings_card(ui, |ui| {
+        for (i, code) in app.jam.recent.iter().enumerate() {
+            if i > 0 {
+                divider(ui);
+            }
+            setting_row(ui, code, None, |ui| {
+                if super::widgets::icon_button(ui, icon::X, 16.0, crate::tr!("jam-recent-forget"), false).clicked() {
+                    forget = Some(i);
+                }
+                ui.add_space(6.0);
+                if pill(ui, crate::tr!("jam-join-button"), None, false).clicked() {
+                    go = Some(code.clone());
+                }
+            });
+        }
+    });
+    if let Some(i) = forget {
+        app.jam.recent.remove(i);
+    }
+    if let Some(code) = go {
+        join(app, &code);
+    }
 }
 
 /// The room, laid out like the web page: its name and who's in it on top, the chat filling
@@ -1626,6 +1671,19 @@ mod leave_tests {
             assert!(commands.len() > 1);
             assert!(commands[1..].iter().all(|m| m == &json!({ "t": "bye" })));
         }
+    }
+
+    #[test]
+    fn a_room_joined_again_moves_to_the_top_once_and_the_list_keeps_the_latest_eight() {
+        let mut recent = vec![];
+        for code in ["a", "b", "c", "a"] {
+            super::remember(&mut recent, code);
+        }
+        assert_eq!(recent, ["a", "c", "b"]);
+        for i in 0..10 {
+            super::remember(&mut recent, &i.to_string());
+        }
+        assert_eq!(recent, ["9", "8", "7", "6", "5", "4", "3", "2"]);
     }
 
     #[test]
