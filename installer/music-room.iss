@@ -8,7 +8,7 @@
 #define AppName "Music Room"
 ; A nightly build passes its own: iscc /DAppVersion=0.2.34-nightly.20261110
 #ifndef AppVersion
-  #define AppVersion "0.6.4"
+  #define AppVersion "0.6.5"
 #endif
 #define AppExe "music-room.exe"
 #ifdef Arm64
