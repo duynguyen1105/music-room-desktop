@@ -535,7 +535,11 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         ui.add_space(8.0);
         let logo = app.look().app.top_bar.clone();
         let text_r = if logo.logo_text.is_empty() {
-            ui.label(egui::RichText::new("Music Room").font(theme::bold(22.0)).color(theme::text())).rect
+            // As big as fits beside the cassette (20 pt at most): a narrower sidebar would cut it off.
+            let room = (ui.available_width() - 10.0).max(0.0);
+            let at_20 = ui.fonts_mut(|f| f.layout_no_wrap("Music Room".to_owned(), theme::bold(20.0), Color32::WHITE).size().x);
+            let size = (20.0 * room / at_20.max(1.0)).clamp(14.0, 20.0);
+            ui.label(egui::RichText::new("Music Room").font(theme::bold(size)).color(theme::text())).rect
         } else {
             logo_name(ui, &logo, app.accent_color())
         };
