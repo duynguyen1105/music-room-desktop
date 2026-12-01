@@ -1205,11 +1205,22 @@ fn messages(ui: &mut Ui, chat: &[ChatMsg], me: &str, accent: Color32, react: &mu
     }
     let width = ui.available_width();
     let mut prev: Option<&ChatMsg> = None;
+    let notice = |m: &ChatMsg| m.bot && m.id.is_none();
+    let mut run: Vec<&str> = Vec::new();
+    // The line whose reaction bar the pointer is on keeps it: that bar reaches up over the line
+    // above, which would light up too, two bars showing.
+    let hover_key = egui::Id::unique("room-chat-hover");
+    let held = ui.data(|d| d.get_temp::<(usize, Rect)>(hover_key)).filter(|(_, bar)| ui.rect_contains_pointer(*bar)).map(|(i, _)| i);
     for (i, m) in chat.iter().enumerate() {
-        // Joined, left, renamed: one quiet line.
-        if m.bot && m.id.is_none() {
+        // Joined, left, renamed: quiet, a run of them on one line.
+        if notice(m) {
+            run.push(m.text.trim_start_matches("👋 "));
+            if chat.get(i + 1).is_some_and(|n| notice(n)) {
+                continue;
+            }
             ui.add_space(6.0);
-            ui.vertical_centered(|ui| ui.label(RichText::new(m.text.trim_start_matches("👋 ")).font(theme::regular(12.5)).color(theme::text_faint())));
+            let line = std::mem::take(&mut run).join(" · ");
+            ui.vertical_centered(|ui| ui.add(egui::Label::new(RichText::new(line).font(theme::regular(12.5)).color(theme::text_faint())).wrap()));
             prev = None;
             continue;
         }
@@ -1247,7 +1258,13 @@ fn messages(ui: &mut Ui, chat: &[ChatMsg], me: &str, accent: Color32, react: &mu
             let w = QUICK.len() as f32 * QUICK_W + 8.0;
             Rect::from_min_size(pos2(rect.right() - w - 6.0, rect.top() - 12.0), vec2(w, 32.0))
         });
-        let hovered = ui.rect_contains_pointer(bar.map_or(rect, |b| rect.union(b)));
+        let hovered = match held {
+            Some(h) => h == i,
+            None => ui.rect_contains_pointer(rect),
+        };
+        if hovered && let Some(b) = bar {
+            ui.data_mut(|d| d.insert_temp(hover_key, (i, b)));
+        }
         let shapes = if mentioned {
             vec![egui::Shape::rect_filled(rect, 8.0, theme::with_alpha(accent, 0.12)), egui::Shape::rect_filled(Rect::from_min_size(rect.min, vec2(3.0, rect.height())), 1.5, accent)]
         } else if hovered {
@@ -1327,7 +1344,8 @@ fn chat(app: &mut App, ui: &mut Ui, code: &str) {
     let me = my_name(app);
     let me_lower = me.to_lowercase();
     let bottom = ui.clip_rect().bottom() - app.page_insets[1] - 24.0;
-    let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), (bottom - ui.cursor().top()).max(360.0)), Sense::hover());
+    // Never taller than the window leaves, so the box to write in stays on screen.
+    let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), (bottom - ui.cursor().top()).max(200.0)), Sense::hover());
     ui.painter().rect(card, 16.0, theme::glass(0.04), egui::Stroke::new(1.0, theme::glass(0.08)), egui::StrokeKind::Inside);
     let inner = card.shrink2(vec2(14.0, 12.0));
     let (start, names) = mention_names(app, &me_lower);

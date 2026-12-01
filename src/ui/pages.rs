@@ -36,6 +36,15 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
         let bar = &mut ui.spacing_mut().scroll;
         (bar.dormant_handle_opacity, bar.active_handle_opacity, bar.interact_handle_opacity) = (0.0, 0.0, 0.0);
     }
+    // In a room the page is its chat, which scrolls on its own. The page itself doesn't: the
+    // wheel would move one or the other, under two scroll bars.
+    if page == Page::Jam && app.jam.active() {
+        app.page_scrolled = 0.0;
+        ui.add_space(18.0 * (1.0 - t) + insets[0]);
+        ui.set_max_width((ui.available_width() - 20.0).max(0.0));
+        super::jam::page(app, ui);
+        return;
+    }
     // Each page (each album, each search) keeps its own scroll position.
     // A search's Show all too, so closing it goes back to where the results were.
     let mut area = egui::ScrollArea::vertical().id_salt(("page", &page, app.search_all_shown())).auto_shrink(false);
