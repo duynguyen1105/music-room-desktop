@@ -241,6 +241,7 @@ impl App {
             }
             Resp::Explore(e) => {
                 self.explore = Some(e);
+                self.explore_at = Some(std::time::Instant::now());
                 self.loading = false;
             }
             Resp::Mood(m) => {
@@ -820,6 +821,7 @@ impl App {
         if chips.is_empty() {
             chips = self.home.as_ref().map(|h| h.chips.clone()).unwrap_or_default();
         }
+        self.home_at = Some(std::time::Instant::now());
         self.home = Some(HomeState {
             chips,
             shelves: page.shelves,

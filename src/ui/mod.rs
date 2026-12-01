@@ -517,6 +517,9 @@ pub struct App {
     // page data
     home: Option<HomeState>,
     home_loading: bool,
+    /// When Home and Explore last came in: a visit soon after shows them as they are.
+    home_at: Option<std::time::Instant>,
+    explore_at: Option<std::time::Instant>,
     /// The Home last asked for is a mood's, not the plain feed (kept for the next launch).
     home_mood: bool,
     explore: Option<Explore>,
@@ -1062,6 +1065,8 @@ impl App {
             suggest_due: None,
             home: None,
             home_loading: true,
+            home_at: None,
+            explore_at: None,
             explore: None,
             mood: None,
             search: None,
@@ -1510,7 +1515,7 @@ impl App {
             }
         }
         let changed = self.page_changed;
-        self.page_loaded();
+        self.load_page(true);
         self.page_changed = changed;
     }
 
@@ -1528,6 +1533,15 @@ impl App {
     /// each visit (things change outside the app: likes, other devices, new releases),
     /// showing the cached copy meanwhile.
     fn page_loaded(&mut self) {
+        self.load_page(false);
+    }
+
+    /// `page_loaded`, but Home and Explore loaded in the last few minutes stay as they are
+    /// unless `force`d (a refresh): YouTube Music's Home differs on each load, so going
+    /// back to it reshuffled the shelves every time.
+    fn load_page(&mut self, force: bool) {
+        const FRESH: Duration = Duration::from_secs(10 * 60);
+        let recent = |at: Option<std::time::Instant>| !force && at.is_some_and(|t| t.elapsed() < FRESH);
         self.page_changed = -1.0; // stamped with the frame time on the next pass
         // Its marker was over the page that went.
         self.autoscroll.cancel();
@@ -1546,12 +1560,12 @@ impl App {
             self.lists.move_to_front(&id);
         }
         let req = match &self.page.clone() {
-            Page::Home if !self.home_loading => {
+            Page::Home if !self.home_loading && !recent(self.home_at) => {
                 self.home_loading = true;
                 self.home_mood = false;
                 Some(Req::Home(None))
             }
-            Page::Explore => Some(Req::Explore(self.preferred_artist_ids())),
+            Page::Explore if !recent(self.explore_at) => Some(Req::Explore(self.preferred_artist_ids())),
             Page::Mood(p) if self.mood.as_ref().is_none_or(|m| &m.params != p) => Some(Req::Mood(p.clone())),
             Page::Search(q) if self.search.as_ref().is_none_or(|s| &s.query != q) => Some(Req::Search(q.clone())),
             Page::Album(id) | Page::Playlist(id) => {
