@@ -1389,6 +1389,7 @@ impl App {
             _ => {}
         }
         app.jam.name = get("jam_name").unwrap_or_default();
+        app.jam.uid = get("jam_uid").filter(|u| !u.is_empty()).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         // Last launch's name, picture and playlists, so they show at once; the account
         // menu and the library replace them when they arrive.
         if app.logged_in
@@ -2402,6 +2403,7 @@ impl eframe::App for App {
         storage.set_string("autoplay", b(self.autoplay));
         storage.set_string("smart_shuffle", b(self.smart_shuffle));
         storage.set_string("jam_name", self.jam.name.clone());
+        storage.set_string("jam_uid", self.jam.uid.clone());
         let cache = self.logged_in.then(|| AccountCache {
             name: self.account_name.clone(),
             avatar: self.account_avatar.clone(),

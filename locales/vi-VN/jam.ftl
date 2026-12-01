@@ -72,3 +72,6 @@ room-you = bạn
 room-chat-sounds = Âm thanh chat
 room-jump-latest = Xuống tin mới nhất
 room-reacted = { $names } đã thả cảm xúc
+room-owner = Chủ phòng
+room-allow-edit = Mọi người được sắp xếp và xoá bài
+room-queue-locked = Hiện chỉ { $owner } (chủ phòng) được sắp xếp hoặc xoá bài

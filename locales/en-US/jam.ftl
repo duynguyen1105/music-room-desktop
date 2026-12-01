@@ -72,3 +72,6 @@ room-you = you
 room-chat-sounds = Chat sounds
 room-jump-latest = Jump to latest
 room-reacted = { $names } reacted
+room-owner = Owner
+room-allow-edit = Everyone can reorder & remove songs
+room-queue-locked = Only { $owner }, the room's owner, can reorder or remove songs right now

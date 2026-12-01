@@ -2558,19 +2558,20 @@ pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
         let (queue_state, liked, acts, has_current, by, drag) = (&app.queue, &app.liked, &mut app.actions, app.queue.index.is_some(), &app.jam.by, &mut app.row_drag);
         let queue = &queue_state.tracks;
         // Songs can be dragged into another order, those played too, as in YouTube Music's
-        // queue, and songs dragged in from other lists land where they're let go; in a jam,
-        // by the host.
-        let (list, movable) = (egui::Id::unique(("queue", salt)), !app.jam.guest());
+        // queue, and songs dragged in from other lists land where they're let go; in a room,
+        // reordered and removed by whoever its owner lets (`can_edit`), and dropped in by the host.
+        let (list, host) = (egui::Id::unique(("queue", salt)), !app.jam.guest());
+        let editable = host || app.jam.can_edit();
         let gap = if has_current { q.current_gap } else { 0.0 };
         // The songs below the current one are `gap` lower.
         let top = ui.cursor().top();
         widgets::visible_rows_gap(ui, queue.len(), start, gap, |ui, i| {
             let t = &queue[i];
             let current = i == start && has_current;
-            if movable && !current {
+            if editable && !current {
                 row_drag::grip(ui, drag, list, i, t);
             }
-            let queue_remove = (!current && drag.is_none()).then_some(i);
+            let queue_remove = (editable && !current && drag.is_none()).then_some(i);
             // A jam's songs say who added them, and Smart shuffle's say so.
             let added = match by.get(&t.id) {
                 Some(name) => Some(crate::tr!("player-added-by", name = name)),
@@ -2586,7 +2587,7 @@ pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
         if let Some(d) = row_drag::feedback(ui, drag, list, rows) {
             acts.push(Action::QueueMove { from: d.from, gap: d.gap, id: d.id });
         }
-        if movable && let Some((gap, track)) = row_drag::receive(ui, drag, list, rows) {
+        if host && let Some((gap, track)) = row_drag::receive(ui, drag, list, rows) {
             acts.push(Action::QueueInsert { gap, track });
         }
     });

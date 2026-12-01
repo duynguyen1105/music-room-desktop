@@ -61,6 +61,14 @@ pub struct Session {
     code_input: String,
     /// The name others see (saved); empty: the account's name.
     pub name: String,
+    /// This computer's lasting id in rooms (saved), by which the server knows the owner.
+    pub uid: String,
+    /// The room's owner (name, and member id while they're in it), whether that's us, and
+    /// whether everyone may reorder and remove songs.
+    room_owner: Option<String>,
+    room_owner_id: Option<String>,
+    own_room: bool,
+    edit: bool,
     error: Option<String>,
     /// The room's chat, oldest first (shared with the web page), and what's typed.
     chat: Vec<ChatMsg>,
@@ -139,6 +147,11 @@ impl Session {
         self.active() && (self.is_host() || self.queue)
     }
 
+    /// The room's queue can be reordered and its songs removed from here.
+    pub fn can_edit(&self) -> bool {
+        self.active() && (self.is_host() || self.own_room || self.edit)
+    }
+
     fn leave(&mut self) {
         // is_host() depends on conn still being present.
         let host = self.is_host();
@@ -164,8 +177,9 @@ fn my_name(app: &App) -> String {
 fn fresh(app: &mut App, created: bool) {
     let code_input = std::mem::take(&mut app.jam.code_input);
     let name = std::mem::take(&mut app.jam.name);
+    let uid = std::mem::take(&mut app.jam.uid);
     let chat_muted = app.jam.chat_muted;
-    app.jam = Session { created, code_input, name, queue: true, load_ms: 800, chat_muted, ..Default::default() };
+    app.jam = Session { created, code_input, name, uid, queue: true, edit: true, load_ms: 800, chat_muted, ..Default::default() };
 }
 
 pub fn start(app: &mut App) {
@@ -175,7 +189,7 @@ pub fn start(app: &mut App) {
 fn start_with(app: &mut App, code: String) {
     leave(app);
     fresh(app, true);
-    app.jam.conn = Some(Jam::start(&app.backend, code, true, my_name(app)));
+    app.jam.conn = Some(Jam::start(&app.backend, code, true, my_name(app), app.jam.uid.clone()));
     // Guests get the host's exact upload: a song version standing in for a music video
     // goes back to the video, from the same point.
     app.play_listed_upload();
@@ -194,7 +208,7 @@ pub fn join(app: &mut App, code: &str) {
     app.note_where_left();
     app.left_from = None;
     fresh(app, false);
-    app.jam.conn = Some(Jam::start(&app.backend, code, false, my_name(app)));
+    app.jam.conn = Some(Jam::start(&app.backend, code, false, my_name(app), app.jam.uid.clone()));
     app.play_listed_upload();
 }
 
@@ -336,6 +350,12 @@ fn on_event(app: &mut App, e: Event) {
         Event::Control { on, queue } => {
             s.control = on;
             s.queue = queue;
+        }
+        Event::Room { owner, owner_id, you, edit } => {
+            s.room_owner = owner;
+            s.room_owner_id = owner_id;
+            s.own_room = you;
+            s.edit = edit;
         }
         Event::State(state, at) => {
             if s.is_host() {
@@ -547,6 +567,8 @@ fn host_request(app: &mut App, from: String, name: String, cmd: Cmd) {
                 app.play_current();
             }
         }
+        // Music Room's server hosts every room and does these itself; no app is asked.
+        Cmd::Move { .. } | Cmd::Remove { .. } | Cmd::Clear => {}
     }
 }
 
@@ -880,14 +902,29 @@ pub fn guest_action(app: &mut App, a: Action) -> Option<Action> {
         Action::PlayNext(t) => request(app, Cmd::Next { track: t }),
         Action::PlayCollection(..) | Action::Shuffle(_) => app.toast(crate::tr!("jam-add-one")),
         Action::QueueJump(i) => request(app, Cmd::Jump { index: i }),
-        Action::QueueRemove(_) => app.toast(crate::tr!("jam-host-only-queue")),
-        Action::QueueClear => app.toast(crate::tr!("jam-host-only-queue")),
-        Action::QueueMove { .. } => app.toast(crate::tr!("jam-host-only-queue")),
+        Action::QueueRemove(i) if app.jam.can_edit() => request(app, Cmd::Remove { index: i }),
+        Action::QueueClear if app.jam.can_edit() => request(app, Cmd::Clear),
+        // Moved here at once, so the row stays where it was dropped; the room's state follows.
+        Action::QueueMove { from, gap, id } if app.jam.can_edit() => {
+            let to = if gap > from { gap - 1 } else { gap };
+            if to == from {
+                return None;
+            }
+            request(app, Cmd::Move { from, to });
+            return Some(Action::QueueMove { from, gap, id });
+        }
+        Action::QueueRemove(_) | Action::QueueClear | Action::QueueMove { .. } => queue_locked(app),
         Action::Seek(secs) => request(app, Cmd::Seek { pos: (secs.max(0.0) * 1000.0) as u64 }),
         Action::TogglePlay => request(app, Cmd::Toggle),
         a => return Some(a),
     }
     None
+}
+
+/// Why a member can't reorder or remove songs: the owner keeps that to themselves.
+fn queue_locked(app: &mut App) {
+    let owner = app.jam.room_owner.clone().unwrap_or_default();
+    app.toast(crate::tr!("room-queue-locked", owner = owner));
 }
 
 // ------------------------------------------------------------------------ page
@@ -1042,6 +1079,8 @@ fn people(app: &mut App, ui: &mut Ui) {
                 super::vector::pencil(ui, pos2(r.right() - 16.0, r.center().y), 14.0, theme::text_dim());
             } else if m.id == s.host {
                 ui.painter().text(pos2(r.right() - 8.0, r.center().y), Align2::RIGHT_CENTER, crate::tr!("jam-host"), theme::regular(12.5), theme::text_dim());
+            } else if s.room_owner_id.as_deref() == Some(m.id.as_str()) {
+                ui.painter().text(pos2(r.right() - 8.0, r.center().y), Align2::RIGHT_CENTER, crate::tr!("room-owner"), theme::regular(12.5), theme::text_dim());
             }
             if row.clicked() {
                 if me {
@@ -1062,6 +1101,10 @@ fn people(app: &mut App, ui: &mut Ui) {
         // Out of the menu's justified layout, which would spread a wrapped line's words apart.
         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
             ui.add(egui::Label::new(RichText::new(desc).font(theme::regular(12.5)).color(theme::text_faint())).wrap());
+            if !s.edit && !s.own_room {
+                let owner = s.room_owner.clone().unwrap_or_default();
+                ui.add(egui::Label::new(RichText::new(crate::tr!("room-queue-locked", owner = owner)).font(theme::regular(12.5)).color(theme::text_faint())).wrap());
+            }
         });
         ui.add_space(4.0);
     });
@@ -1098,6 +1141,12 @@ fn room_menu(app: &mut App, ui: &mut Ui, code: &str, host: bool) {
             }
             if menu_choice(ui, crate::tr!("jam-allow-control"), on) {
                 set_control(app, !on, queue);
+            }
+        }
+        // The room's owner (the server's rooms have one): may everyone reorder and remove songs?
+        if app.jam.own_room && menu_choice(ui, crate::tr!("room-allow-edit"), app.jam.edit) {
+            if let Some(c) = &app.jam.conn {
+                c.settings(!app.jam.edit);
             }
         }
         menu_divider(ui);

@@ -158,6 +158,11 @@ pub enum Cmd {
     Prev,
     Seek { pos: u64 },
     Jump { index: usize },
+    /// Move the song at `from` so it ends up at `to` (indexes after it's taken out).
+    Move { from: usize, to: usize },
+    Remove { index: usize },
+    /// Everything after the song playing.
+    Clear,
 }
 
 impl Cmd {
@@ -189,6 +194,9 @@ pub enum Event {
     /// The recent chat, on joining.
     History(Vec<ChatMsg>),
     Reactions { id: String, reactions: HashMap<String, Reaction> },
+    /// Who owns the room (its member id, when they're in it), whether that's us, and whether
+    /// everyone may reorder and remove songs.
+    Room { owner: Option<String>, owner_id: Option<String>, you: bool, edit: bool },
 }
 
 enum Out {
@@ -219,12 +227,13 @@ impl Jam {
         (conn, read)
     }
 
-    /// Connect to room `code`: `create` starts it (we're the host), otherwise join.
-    pub fn start(backend: &crate::backend::Backend, code: String, create: bool, name: String) -> Jam {
+    /// Connect to room `code`: `create` starts it (we're the host), otherwise join. `uid` is
+    /// this computer's lasting id, by which the server knows the room's owner after a reconnect.
+    pub fn start(backend: &crate::backend::Backend, code: String, create: bool, name: String, uid: String) -> Jam {
         let (out_tx, out_rx) = mpsc::unbounded_channel();
         let (ev_tx, ev_rx) = unbounded();
         let wake = backend.clone();
-        let task = Conn { code: code.clone(), create, name, events: ev_tx, wake: Arc::new(move || wake.wake()), offset: Arc::new(AtomicI64::new(0)) };
+        let task = Conn { code: code.clone(), create, name, uid, events: ev_tx, wake: Arc::new(move || wake.wake()), offset: Arc::new(AtomicI64::new(0)) };
         backend.spawn(task.run(out_rx));
         Jam { code, out: out_tx, events: ev_rx }
     }
@@ -284,6 +293,11 @@ impl Jam {
         self.send(serde_json::json!({ "t": "ended", "vid": vid, "pos": pos }));
     }
 
+    /// The room's owner: let everyone reorder and remove songs (`edit`), or keep that to themselves.
+    pub fn settings(&self, edit: bool) {
+        self.send(serde_json::json!({ "t": "settings", "edit": edit }));
+    }
+
     pub fn leave(&self) {
         let _ = self.out.send(Out::Leave);
     }
@@ -324,6 +338,13 @@ enum In {
     Chat(ChatMsg),
     History { msgs: Vec<ChatMsg> },
     Reactions { id: String, reactions: HashMap<String, Reaction> },
+    Room {
+        owner: Option<String>,
+        #[serde(default)]
+        owner_id: Option<String>,
+        you: bool,
+        edit: bool,
+    },
 }
 
 impl In {
@@ -405,6 +426,7 @@ struct Conn {
     code: String,
     create: bool,
     name: String,
+    uid: String,
     events: Sender<Event>,
     wake: Arc<dyn Fn() + Send + Sync>,
     /// Server clock minus ours, in ms.
@@ -466,7 +488,7 @@ impl Conn {
     async fn session(&mut self, out: &mut mpsc::UnboundedReceiver<Out>) -> End {
         let base = std::env::var("YTM_JAM_SERVER").unwrap_or_else(|_| SERVER.to_owned());
         let create = if self.create { "1" } else { "0" };
-        let url = url::Url::parse_with_params(&format!("{}/jam/{}", base.trim_end_matches('/'), self.code), [("create", create), ("name", &self.name), ("v", "1")]);
+        let url = url::Url::parse_with_params(&format!("{}/jam/{}", base.trim_end_matches('/'), self.code), [("create", create), ("name", &self.name), ("uid", &self.uid), ("v", "1")]);
         // Through the proxy setting, like everything else.
         let connect = async {
             let u = url?;
@@ -601,6 +623,7 @@ impl Conn {
                         In::Chat(m) => self.emit(Event::Chat(m)),
                         In::History { msgs } => self.emit(Event::History(msgs)),
                         In::Reactions { id, reactions } => self.emit(Event::Reactions { id, reactions }),
+                        In::Room { owner, owner_id, you, edit } => self.emit(Event::Room { owner, owner_id, you, edit }),
                     }
                 }
             }
@@ -678,6 +701,11 @@ mod tests {
         assert!(matches!(m, In::History { msgs } if msgs.len() == 1 && msgs[0].bot && msgs[0].id.is_none()));
         let m: In = serde_json::from_str(r#"{"t":"state","queue":[],"index":0,"by":{},"owner":{},"vid":"","pos":0,"playing":false,"rate":1.5,"ts":2}"#).unwrap();
         assert!(matches!(m, In::State(Stamped { v: RoomState { rate: Some(1.5), .. }, .. })));
+        let m: In = serde_json::from_str(r#"{"t":"room","owner":"An","owner_id":"ABCDEFGH","you":false,"edit":false}"#).unwrap();
+        assert!(matches!(m, In::Room { owner: Some(o), owner_id: Some(id), you: false, edit: false } if o == "An" && id == "ABCDEFGH"));
+        // An empty room after its owner left: nobody owns it.
+        let m: In = serde_json::from_str(r#"{"t":"room","owner":null,"you":false,"edit":true}"#).unwrap();
+        assert!(matches!(m, In::Room { owner: None, owner_id: None, edit: true, .. }));
     }
 
     #[test]
