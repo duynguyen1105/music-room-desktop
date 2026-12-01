@@ -295,6 +295,7 @@ fn main() -> eframe::Result {
                 && let raw_window_handle::RawWindowHandle::AppKit(h) = h.as_raw()
             {
                 ui::set_titlebar_view(h.ns_view.as_ptr());
+                backdrop::attach(h.ns_view.as_ptr());
             }
             let media = media::Media::new(hwnd(cc), media_tx, media::Direct::new(audio.clone()), wake);
 

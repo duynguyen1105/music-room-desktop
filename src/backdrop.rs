@@ -1,7 +1,7 @@
-//! Windows 11's material behind the window (Settings › Appearance › Window material),
-//! in any theme: Mica, Mica Alt or Acrylic. The window must be created see-through,
-//! so a change applies from the next start, and only OpenGL's window can be (Vulkan's
-//! swapchain isn't composited that way).
+//! The system's material behind the window (Settings › Appearance › Window material), in
+//! any theme: Windows 11's Mica, Mica Alt or Acrylic, or macOS 26's Liquid Glass. The
+//! window must be created see-through, so a change applies from the next start, and only
+//! OpenGL's window can be (Vulkan's swapchain isn't composited that way).
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -13,10 +13,11 @@ pub enum Backdrop {
     Mica,
     MicaAlt,
     Acrylic,
+    Glass,
 }
 
 impl Backdrop {
-    pub const ALL: [Self; 4] = [Self::None, Self::Mica, Self::MicaAlt, Self::Acrylic];
+    pub const ALL: [Self; 5] = [Self::None, Self::Mica, Self::MicaAlt, Self::Acrylic, Self::Glass];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -24,6 +25,7 @@ impl Backdrop {
             Self::Mica => "Mica",
             Self::MicaAlt => "Mica Alt",
             Self::Acrylic => "Acrylic",
+            Self::Glass => "Liquid Glass",
         }
     }
 
@@ -33,7 +35,17 @@ impl Backdrop {
             Self::Mica => "mica",
             Self::MicaAlt => "mica_alt",
             Self::Acrylic => "acrylic",
+            Self::Glass => "glass",
         }
+    }
+}
+
+/// The materials this system has.
+pub fn choices() -> &'static [Backdrop] {
+    if cfg!(windows) {
+        &[Backdrop::None, Backdrop::Mica, Backdrop::MicaAlt, Backdrop::Acrylic]
+    } else {
+        &[Backdrop::None, Backdrop::Glass]
     }
 }
 
@@ -52,6 +64,7 @@ pub fn save(data_dir: &Path, b: Backdrop) -> std::io::Result<()> {
 /// to be see-through.
 pub fn init(data_dir: &Path, renderer: crate::renderer::Renderer) -> bool {
     let b = if supported() && renderer == crate::renderer::Renderer::OpenGl { load(data_dir) } else { Backdrop::None };
+    let b = if choices().contains(&b) { b } else { Backdrop::None };
     log::info!("backdrop: {b:?}");
     let _ = ACTIVE.set(b);
     b != Backdrop::None
@@ -89,7 +102,13 @@ pub fn windows_build() -> Option<u32> {
     String::from_utf16_lossy(&buf[..len]).parse().ok()
 }
 
-#[cfg(not(windows))]
+/// macOS 26 or later, where `NSGlassEffectView` exists.
+#[cfg(target_os = "macos")]
+pub fn supported() -> bool {
+    objc2::runtime::AnyClass::get(c"NSGlassEffectView").is_some()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn supported() -> bool {
     false
 }
@@ -165,7 +184,7 @@ fn apply(hwnd: windows::Win32::Foundation::HWND, state: u8) {
     let (show, light) = (state & 1 != 0, state & 2 != 0);
     let kind: DWM_SYSTEMBACKDROP_TYPE = match active() {
         _ if !show => DWMSBT_NONE,
-        Backdrop::None => return,
+        Backdrop::None | Backdrop::Glass => return,
         Backdrop::Mica => DWMSBT_MAINWINDOW,
         Backdrop::MicaAlt => DWMSBT_TABBEDWINDOW,
         Backdrop::Acrylic => DWMSBT_TRANSIENTWINDOW,
@@ -180,7 +199,66 @@ fn apply(hwnd: windows::Win32::Foundation::HWND, state: u8) {
     }
 }
 
-#[cfg(not(windows))]
+/// Put the glass under the app's view (winit's, the window's content view, where OpenGL
+/// draws), as its sibling in the window's frame: winit expects its view to stay the
+/// content view, so it isn't moved into the glass.
+#[cfg(target_os = "macos")]
+pub fn attach(ns_view: *mut std::ffi::c_void) {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    use objc2_foundation::NSRect;
+    let Some(class) = AnyClass::get(c"NSGlassEffectView").filter(|_| active() == Backdrop::Glass) else {
+        return;
+    };
+    let view = ns_view.cast::<AnyObject>();
+    // SAFETY: winit's view of the app's window, on the main thread that made it; the glass
+    // is retained once (alloc) and lives as long as the window.
+    unsafe {
+        let frame: *mut AnyObject = msg_send![view, superview];
+        if frame.is_null() {
+            log::warn!("backdrop: the window's view has no frame to put the glass in");
+            return;
+        }
+        let bounds: NSRect = msg_send![frame, bounds];
+        let glass: *mut AnyObject = msg_send![class, alloc];
+        let glass: *mut AnyObject = msg_send![glass, initWithFrame: bounds];
+        // NSViewWidthSizable | NSViewHeightSizable: it follows the window's size.
+        let _: () = msg_send![glass, setAutoresizingMask: 18usize];
+        // NSWindowBelow.
+        let _: () = msg_send![frame, addSubview: glass, positioned: -1isize, relativeTo: view];
+        GLASS.store(glass, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[cfg(target_os = "macos")]
+static GLASS: std::sync::atomic::AtomicPtr<objc2::runtime::AnyObject> = std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+
+/// What `follow` last set on the glass: `show` and `light` as bits, `u8::MAX` for nothing yet.
+#[cfg(target_os = "macos")]
+static GLASS_STATE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
+
+/// The glass while `show`, in light or dark (so it tints the way the text expects). Called
+/// every frame; only a change reaches AppKit.
+#[cfg(target_os = "macos")]
+pub fn follow(show: bool, light: bool) {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    use std::sync::atomic::Ordering;
+    let glass = GLASS.load(Ordering::Relaxed);
+    let state = show as u8 | (light as u8) << 1;
+    if glass.is_null() || GLASS_STATE.swap(state, Ordering::Relaxed) == state {
+        return;
+    }
+    let name = objc2_foundation::NSString::from_str(if light { "NSAppearanceNameAqua" } else { "NSAppearanceNameDarkAqua" });
+    // SAFETY: the glass `attach` made, on the main thread; a named system appearance.
+    unsafe {
+        let _: () = msg_send![glass, setHidden: !show];
+        let appearance: *mut AnyObject = msg_send![AnyClass::get(c"NSAppearance").expect("AppKit has NSAppearance"), appearanceNamed: &*name];
+        let _: () = msg_send![glass, setAppearance: appearance];
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn follow(_show: bool, _light: bool) {}
 
 #[cfg(test)]

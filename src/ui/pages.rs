@@ -3424,14 +3424,19 @@ fn settings_backdrop(app: &mut App, ui: &mut Ui) {
     use crate::backdrop::{self, Backdrop};
     let saved = backdrop::load(app.backend.data_dir());
     let opengl = crate::renderer::active() == crate::renderer::Renderer::OpenGl;
-    let desc = if opengl { tr!("settings-window-material-desc") } else { tr!("settings-window-material-desc-needs-opengl") };
+    let desc = match (opengl, cfg!(target_os = "macos")) {
+        (true, false) => tr!("settings-window-material-desc"),
+        (false, false) => tr!("settings-window-material-desc-needs-opengl"),
+        (true, true) => tr!("settings-window-material-desc-mac"),
+        (false, true) => tr!("settings-window-material-desc-mac-needs-opengl"),
+    };
     let mut pick = None;
     ui.add_enabled_ui(opengl, |ui| {
         setting_row(ui, tr!("settings-window-material"), Some(desc), |ui| {
             let btn = dropdown_button(ui, saved.label(), 160.0, tr!("settings-window-material"));
             widgets::menu_popup(&btn).show(|ui| {
                 widgets::menu_body(ui, 160.0);
-                for b in Backdrop::ALL {
+                for &b in backdrop::choices() {
                     if option_row(ui, b.label(), b == saved).clicked() {
                         pick = Some(b);
                         ui.close();
