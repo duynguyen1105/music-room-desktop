@@ -83,7 +83,15 @@ impl App {
         }
         while let Ok(ev) = self.ch.media_rx.try_recv() {
             match ev {
-                MediaControlEvent::Play | MediaControlEvent::Pause if self.jam.guest() => self.toggle(),
+                // In a room the OS's controls (Control Center, media keys, headphones coming off)
+                // must not play, pause or skip for everyone: play and pause only mute and unmute
+                // here, so taking the headphones off doesn't move the music to the speakers.
+                MediaControlEvent::Pause | MediaControlEvent::Stop if self.jam.guest() => self.mute_here(ctx, true),
+                MediaControlEvent::Play if self.jam.guest() => self.mute_here(ctx, false),
+                MediaControlEvent::Toggle if self.jam.guest() => self.mute_here(ctx, self.audio.volume() > 0.0),
+                MediaControlEvent::Next | MediaControlEvent::Previous | MediaControlEvent::Seek(_) | MediaControlEvent::SeekBy(..) | MediaControlEvent::SetPosition(_) if self.jam.guest() => {
+                    log::info!("media controls: {ev:?} ignored in a room");
+                }
                 MediaControlEvent::Play if self.resume_at.is_some() => self.toggle(),
                 MediaControlEvent::Play => self.audio.send(AudioCmd::Resume),
                 MediaControlEvent::Pause | MediaControlEvent::Stop => self.audio.send(AudioCmd::Pause),
@@ -180,6 +188,18 @@ impl App {
                 None if !q.is_empty() || self.logged_in => self.backend.request(Req::Suggest { query: q, round: self.suggest_round }),
                 None => {}
             }
+        }
+    }
+
+    /// Mute (`mute`) or unmute this computer only, keeping the volume to go back to where the
+    /// volume button keeps it.
+    fn mute_here(&mut self, ctx: &egui::Context, mute: bool) {
+        let (vol, stash) = (self.audio.volume(), super::shell::unmute_id());
+        if mute && vol > 0.0 {
+            ctx.data_mut(|d| d.insert_temp(stash, vol));
+            self.audio.set_volume(0.0);
+        } else if !mute && vol == 0.0 {
+            self.audio.set_volume(ctx.data(|d| d.get_temp::<f32>(stash)).unwrap_or(0.6));
         }
     }
 
