@@ -1689,7 +1689,10 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
 
     // The cover showing through the bar while now playing is closed, under the progress line.
     // Its blurred colours: the picture itself, stretched across a thin bar, is an unreadable crop.
+    // Dark pages only (light ones have dark text on the bar), and not over the window's material.
     if chrome.bar_cover_alpha > 0.0
+        && !theme::light()
+        && !crate::backdrop::shows()
         && !app.np_open
         && track.is_some()
         && let Some(bg) = app.bg.as_ref()
