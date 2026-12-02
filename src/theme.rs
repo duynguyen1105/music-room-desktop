@@ -1736,9 +1736,11 @@ fn visuals() -> egui::Visuals {
     let pr = egui::CornerRadius::same(p.app.panel_radius.clamp(0.0, 32.0) as u8);
     v.window_corner_radius = pr;
     v.menu_corner_radius = p.app.menu_radius.map_or(pr, |r| egui::CornerRadius::same(r.clamp(0.0, 32.0) as u8));
-    v.window_stroke = egui::Stroke::new(1.0, if p.app.menu_border > 0.0 { with_alpha(if light() { Color32::BLACK } else { Color32::WHITE }, p.app.menu_border) } else { glass(0.08) });
+    // A theme's own border and shadow are made for its dark menus: on light pages they ringed
+    // a white menu in black, under a wide dark blur. Light pages keep the plain ones.
+    v.window_stroke = egui::Stroke::new(1.0, if p.app.menu_border > 0.0 && !light() { with_alpha(Color32::WHITE, p.app.menu_border) } else { glass(0.08) });
     v.popup_shadow = egui::epaint::Shadow { offset: [0, 8], blur: 28, spread: 0, color: shade(if light() { 0.16 } else { 0.5 }) };
-    if let Some([y, blur, a]) = p.app.menu_look.shadow {
+    if let Some([y, blur, a]) = p.app.menu_look.shadow.filter(|_| !light()) {
         v.popup_shadow = egui::epaint::Shadow { offset: [0, y as i8], blur: blur.min(255.0) as u8, spread: 0, color: shade(a) };
     }
     let r = egui::CornerRadius::same(p.chrome.radius.clamp(2.0, 28.0) as u8);

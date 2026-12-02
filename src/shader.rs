@@ -684,9 +684,11 @@ pub fn set_glass_on(on: bool) {
 }
 
 /// Whether panels are really frosted now. If not, they stay opaque enough to read over
-/// what's behind them.
+/// what's behind them. Not over a window material (Liquid Glass, Mica): the frame behind
+/// a panel is see-through there, so the blur came out dark (a black ring around menus),
+/// redone every frame, and the material is the frost already.
 pub fn glass_ready() -> bool {
-    GLASS_ON.load(Ordering::Relaxed) && GLASS.get().is_some_and(|g| g.lock().unwrap().is_some())
+    GLASS_ON.load(Ordering::Relaxed) && !crate::backdrop::shows() && GLASS.get().is_some_and(|g| g.lock().unwrap().is_some())
 }
 
 /// Make the programs. Failing only leaves panels with their plain tint.
