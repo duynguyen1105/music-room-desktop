@@ -1454,6 +1454,10 @@ const HEAVIER: &[(&str, [(&str, u32); 2])] = &[];
 
 #[cfg(target_os = "macos")]
 const CANDIDATES: &[(&str, u32)] = &[
+    // Emoji in colour, as the web page shows them (epaint draws `sbix` bitmaps), ahead of
+    // the fonts with a plain glyph for some of them (❤ in Arial Unicode). The primary
+    // fonts still come first for anything they have.
+    ("/System/Library/Fonts/Apple Color Emoji.ttc", 0),
     ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
     ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),
     ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
