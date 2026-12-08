@@ -46,7 +46,6 @@ jam-added = Ditambahkan ke sesi Jam
 jam-next = Diputar berikutnya di sesi Jam
 jam-add-one = Dalam sesi Jam, tambahkan lagu satu per satu
 jam-host-only-queue = Hanya host yang dapat mengubah antrean sesi Jam
-jam-host-only-shuffle = Hanya host yang dapat mengacak sesi Jam
 jam-queue-limit = Antrean Anda penuh ({ $count }). Tambahkan lagu lain setelah salah satunya mulai diputar.
 jam-explicit-skipped = Lagu eksplisit yang ditambahkan { $name } dilewati
 jam-guest-added = { $name } menambahkan “{ $title }”

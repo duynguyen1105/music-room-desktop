@@ -48,7 +48,6 @@ jam-added = Added to the room
 jam-next = Playing next in the room
 jam-add-one = In a room, add songs one at a time
 jam-host-only-queue = Only the host can change the room's queue
-jam-host-only-shuffle = Only the host can shuffle the room
 jam-order-added = As added
 jam-order-added-desc = Songs keep their order, and new ones go where they always have.
 jam-order-by-listener = By listener

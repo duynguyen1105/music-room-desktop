@@ -46,7 +46,6 @@ jam-added = जाम में जोड़ा गया
 jam-next = जाम में अगला खेल
 jam-add-one = जैम में, एक-एक करके गाने जोड़ें
 jam-host-only-queue = केवल मेजबान ही जाम की कतार को बदल सकता है
-jam-host-only-shuffle = केवल मेज़बान ही जाम को हिला सकता है
 jam-queue-limit = आपकी कतार भरी हुई है ({ $count })। एक बार बजने पर दूसरा गाना जोड़ें।
 jam-explicit-skipped = जोड़ा गया एक स्पष्ट गाना { $name } छोड़ दिया गया
 jam-guest-added = { $name } ने “{ $title }” जोड़ा

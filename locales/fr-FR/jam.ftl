@@ -46,7 +46,6 @@ jam-added = Ajouté à la session
 jam-next = Sera lu ensuite dans la session
 jam-add-one = Ajoutez les titres un par un dans la session
 jam-host-only-queue = Seul l’hôte peut modifier la file de la session
-jam-host-only-shuffle = Seul l’hôte peut mélanger la file
 jam-queue-limit = Votre file est pleine ({ $count }). Ajoutez un titre après le passage du suivant.
 jam-explicit-skipped = Un titre explicite ajouté par { $name } a été ignoré
 jam-guest-added = { $name } a ajouté « { $title } »

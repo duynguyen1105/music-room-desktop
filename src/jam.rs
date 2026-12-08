@@ -101,6 +101,9 @@ pub struct RoomState {
     /// The room's playback speed for everyone (Music Room); none: normal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate: Option<f32>,
+    /// The room's repeat (Music Room): "off", "all" or "one".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<String>,
 }
 
 /// Where playback is, without the queue (the host's periodic heartbeat).
@@ -161,8 +164,12 @@ pub enum Cmd {
     /// Move the song at `from` so it ends up at `to` (indexes after it's taken out).
     Move { from: usize, to: usize },
     Remove { index: usize },
-    /// Everything after the song playing.
+    /// Every song but the one playing.
     Clear,
+    /// Shuffle the songs to come.
+    Shuffle,
+    /// The room's repeat: "off", "all" or "one".
+    Repeat { mode: String },
 }
 
 impl Cmd {

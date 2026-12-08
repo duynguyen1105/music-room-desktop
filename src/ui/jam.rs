@@ -65,6 +65,8 @@ pub struct Session {
     pub uid: String,
     /// Rooms joined before, the latest first (saved): one click back in, after an update say.
     pub recent: Vec<String>,
+    /// The room's repeat, which the Repeat buttons show in a room.
+    pub repeat: super::Repeat,
     /// The room's owner (name, and member id while they're in it), whether that's us, and
     /// whether everyone may reorder and remove songs.
     room_owner: Option<String>,
@@ -374,6 +376,13 @@ fn on_event(app: &mut App, e: Event) {
             if s.is_host() {
                 return;
             }
+            if let Some(mode) = state.repeat.as_deref() {
+                s.repeat = match mode {
+                    "all" => super::Repeat::All,
+                    "one" => super::Repeat::One,
+                    _ => super::Repeat::Off,
+                };
+            }
             apply_state(app, state, at);
         }
         Event::Tick(t, at) => {
@@ -465,7 +474,7 @@ fn host_state(app: &App, range: std::ops::Range<usize>, tick: &Tick) -> RoomStat
     let ids: std::collections::HashSet<&str> = queue.iter().map(|t| t.id.as_str()).collect();
     let pick = |m: &HashMap<String, String>| m.iter().filter(|(id, _)| ids.contains(id.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
     let (by, owner) = (pick(&app.jam.by), pick(&app.jam.owner));
-    RoomState { queue, index, by, owner, vid: tick.vid.clone(), pos: tick.pos, playing: tick.playing, rate: None }
+    RoomState { queue, index, by, owner, vid: tick.vid.clone(), pos: tick.pos, playing: tick.playing, rate: None, repeat: None }
 }
 
 fn host_send(app: &mut App) {
@@ -581,7 +590,7 @@ fn host_request(app: &mut App, from: String, name: String, cmd: Cmd) {
             }
         }
         // Music Room's server hosts every room and does these itself; no app is asked.
-        Cmd::Move { .. } | Cmd::Remove { .. } | Cmd::Clear => {}
+        Cmd::Move { .. } | Cmd::Remove { .. } | Cmd::Clear | Cmd::Shuffle | Cmd::Repeat { .. } => {}
     }
 }
 
@@ -935,7 +944,7 @@ pub fn guest_action(app: &mut App, a: Action) -> Option<Action> {
 }
 
 /// Why a member can't reorder or remove songs: the owner keeps that to themselves.
-fn queue_locked(app: &mut App) {
+pub(super) fn queue_locked(app: &mut App) {
     let owner = app.jam.room_owner.clone().unwrap_or_default();
     app.toast(crate::tr!("room-queue-locked", owner = owner));
 }

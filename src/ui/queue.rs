@@ -4,8 +4,9 @@
 
 use crate::model::Track;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Default)]
 pub enum Repeat {
+    #[default]
     Off,
     All,
     One,

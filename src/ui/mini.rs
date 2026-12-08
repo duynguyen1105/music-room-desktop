@@ -1990,14 +1990,14 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
         app.next();
     }
     use super::Repeat;
-    let (rep_icon, rep_on) = match app.queue.repeat {
+    let (rep_icon, rep_on) = match app.repeat_shown() {
         Repeat::Off => (icon::REPEAT, false),
         Repeat::All => (icon::REPEAT, true),
         Repeat::One => (icon::REPEAT_1, true),
     };
     let rpos = pos2(cx + 104.0, cy);
     if button(ui, rpos, rep_icon, 16.0, crate::tr!("ui-repeat"), rep_on) {
-        app.queue.repeat = app.queue.repeat.next();
+        app.cycle_repeat();
     }
     if rep_on {
         ui.painter().circle_filled(rpos + vec2(0.0, 15.0), 2.0, app.accent_color());

@@ -46,7 +46,6 @@ jam-added = Sıkışmaya eklendi
 jam-next = Jam'de bir sonraki çalınıyor
 jam-add-one = Jam'de şarkıları birer birer ekleyin
 jam-host-only-queue = Yalnızca ana bilgisayar, sıkışma sırasını değiştirebilir
-jam-host-only-shuffle = Yalnızca toplantı sahibi sıkışmayı karıştırabilir
 jam-queue-limit = Sıranız dolu ({ $count }). Bir şarkı çalınca başka bir şarkı ekleyin.
 jam-explicit-skipped = Müstehcen bir şarkı atlandı { $name } eklendi
 jam-guest-added = { $name }, “{ $title }”yi ekledi

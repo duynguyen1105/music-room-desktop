@@ -46,7 +46,6 @@ jam-added = เพิ่มไปยังแยมแล้ว
 jam-next = กำลังเล่นต่อไปในแยม
 jam-add-one = ใน Jam ให้เพิ่มเพลงทีละเพลง
 jam-host-only-queue = มีเพียงโฮสต์เท่านั้นที่สามารถเปลี่ยนคิวของ Jam ได้
-jam-host-only-shuffle = มีเพียงเจ้าภาพเท่านั้นที่สามารถสุ่มเพลงที่ติดได้
 jam-queue-limit = คิวของคุณเต็มแล้ว ({ $count }) เพิ่มเพลงอื่นเมื่อมีการเล่น
 jam-explicit-skipped = ข้ามเพลงที่อาจไม่เหมาะสมที่เพิ่ม { $name }
 jam-guest-added = { $name } เพิ่ม “{ $title }”

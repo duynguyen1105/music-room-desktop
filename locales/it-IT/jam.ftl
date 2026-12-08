@@ -46,7 +46,6 @@ jam-added = Aggiunto alla sessione
 jam-next = Prossimo nella sessione
 jam-add-one = Aggiungi un brano alla volta nella sessione
 jam-host-only-queue = Solo chi ospita può modificare la coda
-jam-host-only-shuffle = Solo chi ospita può mescolare la coda
 jam-queue-limit = La tua coda è piena ({ $count }). Aggiungi un brano quando ne parte uno.
 jam-explicit-skipped = Saltato un brano esplicito aggiunto da { $name }
 jam-guest-added = { $name } ha aggiunto «{ $title }»

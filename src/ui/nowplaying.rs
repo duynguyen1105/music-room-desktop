@@ -1101,7 +1101,7 @@ fn cover_player(app: &mut App, ui: &mut Ui, track: &crate::model::Track, art: Re
     let ui = &mut cui;
 
     let playing = app.playing() || app.buffering;
-    let (rep_glyph, rep_on) = match app.queue.repeat {
+    let (rep_glyph, rep_on) = match app.repeat_shown() {
         super::Repeat::Off => (icon::REPEAT, false),
         super::Repeat::All => (icon::REPEAT, true),
         super::Repeat::One => (icon::REPEAT_1, true),
@@ -1132,7 +1132,7 @@ fn cover_player(app: &mut App, ui: &mut Ui, track: &crate::model::Track, art: Re
         app.next();
     }
     if cover_glyph(ui, at(2.0), rep_glyph, 20.0 * s, "repeat", crate::tr!("ui-repeat"), rep_on).clicked() {
-        app.queue.repeat = app.queue.repeat.next();
+        app.cycle_repeat();
     }
     if rep_on {
         ui.painter().circle_filled(at(2.0) + vec2(0.0, 19.0 * s), 2.0, Color32::WHITE);

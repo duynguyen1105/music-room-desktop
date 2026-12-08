@@ -2153,7 +2153,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     if ctl(ui, -inner, icon::SKIP_BACK, crate::tr!("ui-previous"), false, 22.0) {
         app.prev();
     }
-    let (rep_icon, rep_on) = match app.queue.repeat {
+    let (rep_icon, rep_on) = match app.repeat_shown() {
         Repeat::Off => (icon::REPEAT, false),
         Repeat::All => (icon::REPEAT, true),
         Repeat::One => (icon::REPEAT_1, true),
@@ -2162,7 +2162,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         app.next();
     }
     if ctl(ui, outer, rep_icon, crate::tr!("ui-repeat"), rep_on, 18.0) {
-        app.queue.repeat = app.queue.repeat.next();
+        app.cycle_repeat();
     }
     let play_size = chrome.play_scale.clamp(0.8, 1.5);
     let pr = Rect::from_center_size(center, Vec2::splat(46.0 * play_size));

@@ -3421,7 +3421,7 @@ fn settings_mini(app: &mut App, ui: &mut Ui) {
 
 /// Settings › Appearance › Window material: Windows 11's Mica, Mica Alt or Acrylic.
 fn settings_backdrop(app: &mut App, ui: &mut Ui) {
-    use crate::backdrop::{self, Backdrop};
+    use crate::backdrop;
     let saved = backdrop::load(app.backend.data_dir());
     let opengl = crate::renderer::active() == crate::renderer::Renderer::OpenGl;
     let desc = match (opengl, cfg!(target_os = "macos")) {

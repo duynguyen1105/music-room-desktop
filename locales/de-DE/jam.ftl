@@ -46,7 +46,6 @@ jam-added = Zur Hörsession hinzugefügt
 jam-next = Wird als Nächstes in der Hörsession gespielt
 jam-add-one = Füge Titel in der Hörsession einzeln hinzu
 jam-host-only-queue = Nur der Gastgeber kann die Warteschlange ändern
-jam-host-only-shuffle = Nur der Gastgeber kann die Warteschlange mischen
 jam-queue-limit = Deine Warteschlange ist voll ({ $count }). Füge einen Titel hinzu, sobald einer läuft.
 jam-explicit-skipped = Ein expliziter Titel von { $name } wurde übersprungen
 jam-guest-added = { $name } hat „{ $title }“ hinzugefügt

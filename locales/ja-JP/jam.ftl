@@ -46,7 +46,6 @@ jam-added = セッションに追加しました
 jam-next = セッションで次に再生します
 jam-add-one = セッションでは曲を 1 曲ずつ追加してください
 jam-host-only-queue = キューを変更できるのはホストだけです
-jam-host-only-shuffle = キューをシャッフルできるのはホストだけです
 jam-queue-limit = キューは上限の { $count } 曲です。1 曲再生されたら追加できます。
 jam-explicit-skipped = { $name } が追加した E マーク付きの曲をスキップしました
 jam-guest-added = { $name } が「{ $title }」を追加しました

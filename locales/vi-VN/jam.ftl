@@ -48,7 +48,6 @@ jam-added = Đã thêm vào phòng
 jam-next = Phát tiếp theo trong phòng
 jam-add-one = Trong phòng, thêm từng bài một
 jam-host-only-queue = Chỉ chủ phòng sửa được hàng chờ
-jam-host-only-shuffle = Chỉ chủ phòng trộn bài được
 jam-order-added = Theo thứ tự thêm
 jam-order-added-desc = Bài giữ nguyên thứ tự, bài mới vào chỗ như mọi khi.
 jam-order-by-listener = Theo người nghe

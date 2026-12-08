@@ -985,10 +985,35 @@ impl App {
         self.audio.send(if playing { AudioCmd::Pause } else { AudioCmd::Resume });
     }
 
+    /// The Repeat mode the buttons show: the room's, in a room.
+    pub(super) fn repeat_shown(&self) -> super::Repeat {
+        if self.jam.guest() { self.jam.repeat } else { self.queue.repeat }
+    }
+
+    /// The Repeat button: the next mode, for the whole room in a room (anyone in it may).
+    pub(super) fn cycle_repeat(&mut self) {
+        if !self.jam.guest() {
+            self.queue.repeat = self.queue.repeat.next();
+            return;
+        }
+        let mode = match self.jam.repeat.next() {
+            super::Repeat::Off => "off",
+            super::Repeat::All => "all",
+            super::Repeat::One => "one",
+        };
+        super::jam::request(self, crate::jam::Cmd::Repeat { mode: mode.to_owned() });
+    }
+
     /// The Shuffle button: on, or off putting the queue back in order (see `Queue::toggle_shuffle`).
+    /// In a room it shuffles the songs to come, for everyone, if the room's owner lets them.
     pub(super) fn toggle_shuffle(&mut self) {
         if self.jam.guest() {
-            return self.toast(crate::tr!("jam-host-only-shuffle"));
+            if self.jam.can_edit() {
+                super::jam::request(self, crate::jam::Cmd::Shuffle);
+            } else {
+                super::jam::queue_locked(self);
+            }
+            return;
         }
         // An order of the host's own, which By listener would undo.
         self.jam.order = super::jam::Order::Added;

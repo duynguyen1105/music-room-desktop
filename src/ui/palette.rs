@@ -200,7 +200,7 @@ fn entries(app: &App) -> Vec<Entry> {
         add(Group::Actions, act(Act::FullScreen), label, "F", glyph);
     }
     // What it turns repeat to.
-    let (label, glyph) = match app.queue.repeat.next() {
+    let (label, glyph) = match app.repeat_shown().next() {
         Repeat::Off => (crate::tr!("player-repeat-off"), icon::REPEAT),
         Repeat::All => (crate::tr!("player-repeat-all"), icon::REPEAT),
         Repeat::One => (crate::tr!("player-repeat-one"), icon::REPEAT_1),
@@ -480,7 +480,7 @@ fn run_command(app: &mut App, ctx: &egui::Context, cmd: Command) {
             Act::Next => app.next(),
             Act::Prev => app.prev(),
             Act::Shuffle => app.toggle_shuffle(),
-            Act::Repeat => app.queue.repeat = app.queue.repeat.next(),
+            Act::Repeat => app.cycle_repeat(),
             Act::Like => {
                 if let Some(action) = app.heard_like_action(!app.heard_liked()) {
                     app.actions.push(action);
