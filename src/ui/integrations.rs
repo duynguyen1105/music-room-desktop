@@ -161,8 +161,9 @@ impl App {
         });
     }
 
-    /// Mirror playback to a Stream Deck plugin, and keep the socket open only while the
-    /// setting is on. Cheap every frame: clients are told only when the snapshot changes.
+    /// Mirror playback to remote clients (a Stream Deck plugin or similar), and keep the
+    /// socket open only while the setting is on. Runs every frame; clients are told only
+    /// when the snapshot changes.
     pub(super) fn sync_remote(&mut self, ctx: &egui::Context) {
         if !self.remote_enabled {
             if self.remote.is_running() {
@@ -174,14 +175,18 @@ impl App {
             let wake = ctx.clone();
             self.remote.start(move || wake.request_repaint());
         }
+        let up_next = self.remote.up_next(self.queue.entries.iter().map(|e| &e.track), self.queue.index);
         let track = self.playing_track();
         self.remote.publish(crate::remote::Snapshot {
+            id: track.map(|t| t.id.clone()),
+            index: self.queue.index,
             title: track.map(|t| t.title.clone()).unwrap_or_default(),
             artist: track.map(|t| t.artist_line()).unwrap_or_default(),
             album: track.and_then(|t| t.album.as_ref().map(|a| a.name.clone())),
             cover_url: track.and_then(backend::art_url),
             playing: self.playing(),
             liked: self.heard_liked(),
+            disliked: track.is_some_and(|t| self.ratings.get(&t.id) == Some(crate::ytm::SongRating::Dislike)),
             repeat: match self.queue.repeat {
                 super::Repeat::Off => crate::remote::RepeatMode::Off,
                 super::Repeat::All => crate::remote::RepeatMode::All,
@@ -191,9 +196,11 @@ impl App {
             volume: (self.audio.volume() * 100.0).round() / 100.0,
             position: self.audio.status.position().as_secs(),
             duration: self.audio.status.duration().map(|d| d.as_secs()).unwrap_or(0),
+            up_next,
         });
-        // The window may be hidden, and nothing else would move the position along.
-        if self.playing() {
+        // The window may be hidden, and nothing else would move the position along. Only
+        // for a client: with none connected, nobody sees it.
+        if self.playing() && self.remote.has_clients() {
             ctx.request_repaint_after(Duration::from_secs(1));
         }
     }
@@ -215,6 +222,10 @@ impl App {
                 }
                 Err(e) => self.toast(crate::tr!("backend-error", operation = "Last.fm", error = e.to_string())),
             }
+        }
+        // Wait until the window shows, so the notice isn't spent in the tray.
+        if !self.window_hidden && crate::lastfm::take_revoked() && self.lastfm_user.take().is_some() {
+            self.toast(crate::tr!("settings-lastfm-signed-out"));
         }
         let result = self.listenbrainz_result.lock().unwrap().take();
         if let Some(r) = result {
@@ -259,8 +270,11 @@ impl App {
             video_id: t.id.clone(),
         };
         let http = self.backend.http();
+        let due = dur >= Duration::from_secs(30) && pos >= (dur / 2).min(Duration::from_secs(240));
         if self.scrobble.is_none_or(|(g, _)| g != self.generation) {
-            self.scrobble = Some((self.generation, false));
+            // A play that starts past the mark (last session's song picked up, a long track
+            // where it was left) was counted when it got there before.
+            self.scrobble = Some((self.generation, due));
             if lastfm {
                 self.backend.spawn(crate::lastfm::now_playing(&http, &play));
             }
@@ -269,7 +283,7 @@ impl App {
             }
             return;
         }
-        if dur >= Duration::from_secs(30) && pos >= (dur / 2).min(Duration::from_secs(240)) && self.scrobble.is_some_and(|(_, done)| !done) {
+        if due && self.scrobble.is_some_and(|(_, done)| !done) {
             self.scrobble = Some((self.generation, true));
             if lastfm {
                 self.backend.spawn(crate::lastfm::scrobble(&http, play));
@@ -278,6 +292,25 @@ impl App {
                 self.backend.spawn(crate::listenbrainz::listen(&http, listen));
             }
         }
+    }
+
+    /// How long until the playing song has played enough to scrobble, while it hasn't yet:
+    /// the hidden window wakes for it then (`sync_scrobbles`).
+    pub(super) fn scrobble_wait(&self) -> Option<Duration> {
+        if (self.lastfm_user.is_none() && self.listenbrainz_user.is_none()) || !self.playing() || self.buffering {
+            return None;
+        }
+        let (generation, done) = self.scrobble?;
+        if generation != self.generation || done {
+            return None;
+        }
+        let dur = Duration::from_millis(self.audio.status.duration_ms.load(Ordering::Relaxed));
+        if dur < Duration::from_secs(30) {
+            return None;
+        }
+        let left = (dur / 2).min(Duration::from_secs(240)).saturating_sub(self.audio.status.position());
+        // The song's position moves at its speed; a little after, so it's past the mark.
+        Some(left.div_f64(f64::from(self.audio.status.speed()).max(0.1)) + Duration::from_millis(50))
     }
 
     pub(super) fn lastfm_sign_in(&mut self) {
@@ -301,15 +334,15 @@ impl App {
         }
     }
 
-    /// Check the pasted token with ListenBrainz, then keep it.
+    /// Check the pasted token with the typed server (ListenBrainz when empty), then keep it.
     pub(super) fn listenbrainz_connect(&mut self) {
         if self.listenbrainz_busy.swap(true, Ordering::Relaxed) {
             return;
         }
-        let token = self.listenbrainz_token.trim().to_owned();
+        let (server, token) = (self.listenbrainz_server.trim().to_owned(), self.listenbrainz_token.trim().to_owned());
         let (busy, result, http, backend) = (self.listenbrainz_busy.clone(), self.listenbrainz_result.clone(), self.backend.http(), self.backend.clone());
         self.backend.spawn(async move {
-            let r = crate::listenbrainz::connect(&http, &token).await.map_err(|e| format!("{e:#}"));
+            let r = crate::listenbrainz::connect(&http, &server, &token).await.map_err(|e| format!("{e:#}"));
             *result.lock().unwrap() = Some(r);
             busy.store(false, Ordering::Relaxed);
             backend.wake();
@@ -351,7 +384,7 @@ impl App {
                 self.update_announced = true;
                 self.notes_dialog = Some(notes::NotesDialog { version, ready: true });
             }
-            // A packaged copy (.deb, Arch, Flatpak): once per version, not every launch (the sidebar keeps saying so).
+            // A packaged copy (.deb, .rpm, Arch, Flatpak): once per version, not every launch (the sidebar keeps saying so).
             State::Available { version, .. } if !self.update_announced && self.update_seen.as_ref() != Some(&version) => {
                 self.update_announced = true;
                 self.update_seen = Some(version.clone());
@@ -483,10 +516,7 @@ impl App {
                 crate::tray::Cmd::Click if !self.tray_click_plays => show(self),
                 // Playing or pausing waits to see it isn't a double-click, which shows the window.
                 crate::tray::Cmd::Click if self.tray_click.take().is_some() => show(self),
-                crate::tray::Cmd::Click => {
-                    self.tray_click = Some(std::time::Instant::now());
-                    ctx.request_repaint_after(crate::tray::double_click_time());
-                }
+                crate::tray::Cmd::Click => self.tray_click = Some(std::time::Instant::now()),
                 crate::tray::Cmd::Toggle if shown(self) => hide(self),
                 crate::tray::Cmd::Toggle => show(self),
                 // As the media keys do.
@@ -497,7 +527,7 @@ impl App {
                 crate::tray::Cmd::Quit => self.quit(ctx),
             }
         }
-        if self.tray_click.is_some_and(|at| at.elapsed() >= crate::tray::double_click_time()) {
+        if self.tray_click.is_some_and(|at| tray_click_due(ctx, at, crate::tray::double_click_time())) {
             self.tray_click = None;
             if self.queue.index.is_some() {
                 self.toggle();
@@ -515,19 +545,120 @@ impl App {
         }
     }
 
+    /// macOS: the red button and ⌘W hide the window and the music plays on, as Mac apps
+    /// do, tray icon or not; the Dock icon brings it back. Settings… and Quit come from the
+    /// menu bar (see `crate::macos`). With the tray icon on, `tray_window` hides it already.
+    #[cfg(target_os = "macos")]
+    pub(super) fn mac_window(&mut self, ctx: &egui::Context) {
+        if self.tray.is_none() && !self.exiting && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.in_tray = true;
+        }
+        for cmd in crate::macos::take() {
+            match cmd {
+                crate::macos::Cmd::Settings => {
+                    // The mini player is this window without its pages: back to the full
+                    // window first, or Settings opens where it can't be seen.
+                    if self.mini.target() {
+                        self.mini.request(false);
+                        ctx.request_repaint();
+                    }
+                    self.show_window(ctx);
+                    self.go(super::Page::Settings);
+                }
+                crate::macos::Cmd::Close => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                crate::macos::Cmd::Reopen => self.show_window(ctx),
+                crate::macos::Cmd::Quit => self.quit(ctx),
+            }
+        }
+    }
+
     /// The window back for the tray's Show or a later launch. Wayland ignores Visible,
     /// un-minimizing and Focus, so there it can only ask for attention (see `tray_window`).
     pub(super) fn bring_back(&mut self, ctx: &egui::Context, wayland: bool) {
         if wayland {
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(egui::UserAttentionType::Informational));
         } else {
-            self.show_window(ctx);
+            self.in_tray = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+    }
+
+    /// The system-wide shortcut for the window: in front, it goes to the tray (with the
+    /// tray icon on) or the taskbar; hidden, minimized or behind another app, it comes
+    /// to the front.
+    pub(super) fn toggle_window(&mut self, ctx: &egui::Context) {
+        let (focused, minimized) = ctx.input(|i| (i.viewport().focused, i.viewport().minimized));
+        if self.in_tray || minimized == Some(true) || focused != Some(true) {
+            return self.show_window(ctx);
+        }
+        if self.tray.is_some() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.in_tray = true;
+            self.tray_left_focus = false;
+        } else {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
+    }
+
+    /// Hidden (minimized or in the tray) for a while: give back the memory that only
+    /// drawing needs. The pictures' textures and their downloaded copies go, the blur's
+    /// textures shrink, then Windows is asked to page out what's left unused. Shown again,
+    /// the covers come back from the disk cache. `YTM_TRIM_AFTER=<secs>` changes the wait.
+    /// Not while the song-recognition card is up: it's a window of its own, shown with the
+    /// app's hidden, and its cover would go blank.
+    pub(super) fn trim_hidden(&mut self, ctx: &egui::Context) {
+        if !self.window_hidden || self.recognize.phase().is_some() {
+            self.hidden_since = None;
+            self.trim = super::Trim::No;
+            return;
+        }
+        // Not the pass's time: no pass runs for a minimized window, so that one stands still.
+        let since = *self.hidden_since.get_or_insert_with(std::time::Instant::now);
+        match self.trim {
+            super::Trim::No => {
+                let after = dev_var("YTM_TRIM_AFTER").and_then(|v| v.parse().ok()).unwrap_or(crate::trim::AFTER.as_secs_f64());
+                let left = after - since.elapsed().as_secs_f64();
+                if left > 0.0 {
+                    ctx.request_repaint_after(Duration::from_secs_f64(left));
+                    return;
+                }
+                ctx.forget_all_images();
+                super::comments::forget_gifs();
+                // Covered, the frame painted for it is what would show when uncovered, until
+                // that's noticed: the textures go with the next frame drawn instead.
+                if self.occluded {
+                    self.trim = super::Trim::Page;
+                    ctx.request_repaint();
+                    return;
+                }
+                // eframe paints nothing for a minimized window, and the textures would only
+                // go with the next painted frame: when it's back.
+                ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
+                ctx.request_repaint();
+                self.trim = super::Trim::Paint;
+            }
+            super::Trim::Page => {
+                crate::trim::working_set();
+                self.trim = super::Trim::Done;
+            }
+            super::Trim::Paint | super::Trim::Done => {}
         }
     }
 
     /// Bring the window back (from the tray, or minimized) and to the front.
     pub(super) fn show_window(&mut self, ctx: &egui::Context) {
         self.in_tray = false;
+        self.occlusion.recheck();
+        self.focus_mini_switch_at = None;
+        if self.focus_mini_active {
+            self.focus_mini_active = false;
+            self.focus_mini_interacted = false;
+            self.mini.request(false);
+        }
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
@@ -595,9 +726,58 @@ fn file_safe(id: &str) -> String {
     id.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')).collect()
 }
 
+/// Whether a tray click made `at` has waited out `wait` (the double-click time). Until
+/// then it asks for a repaint when it will have, on every pass: one asked for in the pass
+/// the tray's wake runs gets lost, as egui only passes on a delay shorter than the one
+/// already due, and a paused app in the tray has nothing else to wake it (#661).
+fn tray_click_due(ctx: &egui::Context, at: std::time::Instant, wait: std::time::Duration) -> bool {
+    let left = wait.saturating_sub(at.elapsed());
+    if !left.is_zero() {
+        ctx.request_repaint_after(left);
+    }
+    left.is_zero()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The repaint delays egui asks the window for after the tray's wake, once an idle app
+    /// (paused, in the tray) runs `pass` in the pass that sees the click and the ones after.
+    fn asked_after_tray_wake(pass: impl Fn(&egui::Context, usize)) -> Vec<std::time::Duration> {
+        use std::sync::{Arc, Mutex};
+        let ctx = egui::Context::default();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let a = asked.clone();
+        ctx.set_request_repaint_callback(move |info| a.lock().unwrap().push(info.delay));
+        let run = |n| {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| pass(ui.ctx(), n));
+            out.textures_delta.clear();
+        };
+        // Settle until nothing asks for a repaint any more.
+        for _ in 0..20 {
+            asked.lock().unwrap().clear();
+            run(usize::MAX);
+            if asked.lock().unwrap().is_empty() {
+                break;
+            }
+        }
+        assert!(asked.lock().unwrap().is_empty(), "never idle");
+        ctx.request_repaint();
+        for n in 0..3 {
+            run(n);
+        }
+        asked.lock().unwrap().clone()
+    }
+
+    /// A tray click waits out the double-click time before it plays or pauses, and the
+    /// app has to be woken then even when nothing else repaints (paused, in the tray) (#661).
+    #[test]
+    fn a_waiting_tray_click_wakes_the_app_when_it_is_due() {
+        let (at, wait) = (std::time::Instant::now(), std::time::Duration::from_secs(60));
+        let asked = asked_after_tray_wake(|ctx, n| assert!(n == usize::MAX || !tray_click_due(ctx, at, wait)));
+        assert!(asked.iter().any(|d| !d.is_zero() && *d <= wait), "asked: {asked:?}");
+    }
 
     #[test]
     fn window_title_is_the_song() {

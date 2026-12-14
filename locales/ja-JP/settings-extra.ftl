@@ -19,3 +19,5 @@ extra-shortcuts-blocked = OS が Music Room のショートカット登録を許
 extra-unavailable-here = ここでは利用できません
 extra-shortcut-app-conflict = 別のアプリが使用している可能性があります
 extra-reset = リセット
+extra-shortcut-clear = 未設定にする
+extra-shortcuts-on = グローバル ショートカットを使う

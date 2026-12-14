@@ -21,6 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      # gh picks a remote named `upstream` as its repository: without this, the label,
+      # issue and pull request went to ytm-rs (HTTP 403) instead of this repository.
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v5
         with:

@@ -1616,7 +1616,8 @@ pub struct NavItem {
     pub scroll_fill: bool,
     /// `selected` on now playing's bar... and over a page, as it differs.
     pub side_margin: f32,
-    /// A heading over the playlists, in place of PLAYLISTS, and whether it has a + for a new one.
+    /// A heading over the playlists, in place of PLAYLISTS, and whether it has a + for a new
+    /// one (it does unless the theme says `false`; never on the rail).
     pub playlists_label: String,
     pub playlists_plus: bool,
     /// The sidebar's top shows the blurred cover, fading out: `[alpha, px]`.
@@ -1633,7 +1634,7 @@ pub struct NavItem {
 
 impl Default for NavItem {
     fn default() -> Self {
-        Self { radius: None, height: 42.0, hover: 0.05, selected: 0.10, slide: 0.0, rail: false, rail_px: 76.0, rail_labels: false, width: None, press: 0.0, hide_divider: false, scroll_fill: false, side_margin: 0.0, playlists_label: String::new(), playlists_plus: false, cover_tint: None, selected_fill: String::new(), bar_px: 20.0, rail_height: None, hover_zoom: 1.0 }
+        Self { radius: None, height: 42.0, hover: 0.05, selected: 0.10, slide: 0.0, rail: false, rail_px: 76.0, rail_labels: false, width: None, press: 0.0, hide_divider: false, scroll_fill: false, side_margin: 0.0, playlists_label: String::new(), playlists_plus: true, cover_tint: None, selected_fill: String::new(), bar_px: 20.0, rail_height: None, hover_zoom: 1.0 }
     }
 }
 
@@ -1790,7 +1791,9 @@ pub struct MenuLook {
     pub icon_right: bool,
     /// `[px down, blur, alpha]`.
     pub shadow: Option<[f32; 3]>,
-    pub row_radius: f32,
+    /// A hovered row's corner radius; left out, the menu's less its inset, so the two
+    /// curves nest.
+    pub row_radius: Option<f32>,
     /// Opens from this scale, over this many seconds: `[scale, secs]`.
     pub pop: Option<[f32; 2]>,
     /// Rows slide this far in as the menu opens.
@@ -1807,7 +1810,7 @@ pub struct MenuLook {
 
 impl Default for MenuLook {
     fn default() -> Self {
-        Self { row_px: 36.0, hover: 0.12, alpha: 1.0, icon_right: false, shadow: None, row_radius: 7.0, pop: None, item_slide: 0.0, separator: 0.0, min_px: 260.0, row_slide: 0.0, dialog_alpha: None }
+        Self { row_px: 36.0, hover: 0.12, alpha: 1.0, icon_right: false, shadow: None, row_radius: None, pop: None, item_slide: 0.0, separator: 0.0, min_px: 260.0, row_slide: 0.0, dialog_alpha: None }
     }
 }
 
@@ -2138,6 +2141,17 @@ mod tests {
         assert_eq!(get("nope").id, DEFAULT_ID);
         assert_eq!(all()[0].id, DEFAULT_ID);
         assert_eq!(all()[1].id, "classic");
+    }
+
+    /// The playlists' heading has its + unless a theme turns it off.
+    #[test]
+    fn playlists_plus_is_on_unless_a_theme_says_false() {
+        assert!(NavItem::default().playlists_plus);
+        let set = |json: &str| serde_json::from_str::<NavItem>(json).unwrap().playlists_plus;
+        assert!(set("{}"));
+        assert!(set(r#"{"playlists_plus": true}"#));
+        assert!(!set(r#"{"playlists_plus": false}"#));
+        assert!(all().iter().all(|p| p.app.nav_item.playlists_plus), "a built-in theme hides the +");
     }
 
     /// Every theme has a cover for its card in Settings.

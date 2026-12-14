@@ -26,7 +26,7 @@ settings-group-app = App
 settings-search-results = Search results
 # Sections: what's shown (Content & ratings), and light or dark and the accent (Themes).
 settings-content = Content
-settings-colours = Colours
+settings-colours = Colors
 settings-no-match = No settings match "{ $query }"
 settings-title = Settings
 settings-search-box = Search settings
@@ -45,6 +45,13 @@ settings-not-signed-in = Not signed in
 settings-not-signed-in-desc = Sign in to get your home feed, library and likes.
 settings-sign-in-with-google = Sign in with Google
 settings-sign-in-finish = Finish signing in in the window that opened.
+settings-sign-in-with-cookies = Sign in with cookies
+settings-sign-in-with-cookies-desc = Paste the Cookie header from youtube.com or music.youtube.com in your browser.
+settings-paste-cookies = Paste cookies
+settings-open-in-browser = Open in browser
+settings-cookie-instructions = Sign in at youtube.com or music.youtube.com in a private browser window and open the developer tools (F12, or ⌥⌘I on a Mac). Under Network, reload the page, click any request and copy its Cookie header. Then close the private window without signing out, so the browser stops using that sign-in.
+settings-cookie-hint = Cookie header (SAPISID=…; SID=…)
+settings-sign-in = Sign in
 settings-no-channel = { $name } (No channel)
 settings-another-channel = Another channel
 settings-channel-not-during-transfer = Not while a transfer runs
@@ -54,6 +61,12 @@ settings-switching = Switching…
 
 settings-autoplay = Autoplay
 settings-autoplay-desc = Keep playing similar songs when the queue ends.
+settings-pick-up-queue = Pick up the queue from other devices
+settings-pick-up-queue-desc = When nothing is playing here, bring in the queue you last played on your phone or elsewhere, paused. Needs Premium.
+settings-resume-on-open = Resume playback when the app opens
+settings-resume-on-open-desc = Play the last song on from where you left it, also when the app starts in the tray at sign-in.
+settings-shuffle-unplayed-albums = Shuffle only unplayed album tracks
+settings-shuffle-unplayed-albums-desc = When you turn on shuffle during an album, only tracks that haven't started playing in this queue are shuffled next.
 settings-smart-shuffle = Smart shuffle
 settings-smart-shuffle-desc = While shuffling, songs like the one playing are mixed in, one after every three. They go again when shuffle is switched off.
 settings-gapless-playback = Gapless playback
@@ -61,6 +74,11 @@ settings-gapless-playback-desc = Play consecutive songs without a pause between 
 settings-crossfade-songs = Crossfade songs
 settings-crossfade-songs-desc = Blend the end of each song into the start of the next.
 settings-crossfade-length = Crossfade length
+settings-crossfade-style = Crossfade style
+settings-crossfade-style-desc = Blend at a steady rate, ease into and out of the fade, or switch the bass near the middle.
+settings-crossfade-linear = Linear
+settings-crossfade-smooth = Smooth
+settings-crossfade-bass-swap = Bass swap
 settings-crossfade-when-skipping = Crossfade when skipping
 settings-crossfade-when-skipping-desc = Also fade into the next song when you skip ahead. Going back or picking a song still switches right away.
 settings-skip-silence = Skip silence at the end
@@ -101,6 +119,8 @@ settings-sound = Sound
 settings-volume-normalization = Volume normalization
 settings-logarithmic-volume = Logarithmic volume
 settings-logarithmic-volume-desc = Space the volume slider out the way ears hear loudness, so quiet levels aren't squeezed into its first few pixels.
+settings-volume-step = Volume step
+settings-volume-step-desc = How far a notch of the mouse wheel, or Volume up / down, moves the volume.
 settings-fade-when-pausing = Fade when pausing
 settings-fade-when-pausing-desc = Turn the music down when you pause, and back up when you play again, over a fifth of a second. Off, it stops and starts right away.
 settings-high-quality-audio = High quality audio
@@ -131,8 +151,8 @@ settings-headphone-crossfeed-desc = Let each ear hear a little of the other side
 settings-mono-audio = Mono audio
 settings-mono-audio-desc = Play both channels in each ear: for one earbud, or hearing in one ear.
 settings-balance = Balance
-settings-balance-desc = Move the sound towards the left or right ear. It stays as loud overall: the side it moves towards gets louder as the other gets quieter.
-settings-centre = Centre
+settings-balance-desc = Move the sound toward the left or right ear. It stays as loud overall: the side it moves toward gets louder as the other gets quieter.
+settings-centre = Center
 
 ## Equalizer
 
@@ -158,16 +178,21 @@ settings-prevent-clipping = Prevent clipping
 settings-prevent-clipping-desc = Turn everything down by as much as the bands boost, so loud songs are less likely to crackle.
 settings-0-db = 0 dB
 
-## Playback speed
+## Speed and effects
 
-settings-playback-speed = Playback speed
-settings-playback-speed-desc = Play songs faster or slower, or in another key, also from a button in the player bar. Lyrics stay in time. Back to normal each time Music Room starts.
+settings-playback-speed = Speed and effects
+settings-playback-speed-desc = Play songs faster or slower, in another key or with reverb, also from a button in the player bar. Lyrics stay in time. Back to normal each time Music Room starts.
 settings-speed = Speed
 settings-keep-pitch = Keep the pitch
 settings-keep-pitch-desc = Faster or slower without sounding higher or lower. Off, the pitch changes with the speed, like a record.
-settings-speed-pitch = Speed and pitch
 settings-transpose = Transpose
 settings-transpose-desc = Higher or lower by semitones, at the same speed. 12 is an octave.
+settings-reverb = Reverb
+settings-reverb-desc = Songs sound as if played in a room or a hall. Only you hear it: downloads don't get it.
+settings-reverb-room-size = Room size
+settings-reverb-room = Room
+settings-reverb-hall = Hall
+settings-reverb-big-hall = Big hall
 settings-playback-speed-jam-note = In a room the room's speed applies, so everyone hears the same song.
 
 ## Music videos
@@ -180,11 +205,13 @@ settings-show-music-videos-desc = Music videos play as moving video, with their 
 settings-video-quality = Video quality
 settings-video-quality-desc = Music videos play this sharp, or as close below it as the video comes. 1080p takes about three times the work of 720p, which a slower computer may not keep up with.
 settings-ambient-light = Ambient light
-settings-ambient-light-desc = Now playing glows with the video's colours around it.
+settings-ambient-light-desc = Now playing glows with the video's colors around it.
 settings-animated-covers = Animated covers
 settings-animated-covers-desc = Some albums' covers move in Now playing, where Apple Music has a clip for them. Finding them sends each song's title and artist to Apple Music.
 settings-hide-videos-in-search = Hide videos in search
 settings-hide-videos-in-search-desc = Only songs, albums, artists and playlists in search results.
+settings-home-music-videos = Show music videos on Home
+settings-home-music-videos-desc = Include music video shelves and videos in your Home feed instead of hiding them.
 settings-skip-non-music-parts = Skip non-music parts
 settings-skip-non-music-parts-desc = Jump over talking, skits and sponsor breaks in music videos, as marked by the SponsorBlock community. Album songs don't have any.
 
@@ -204,6 +231,9 @@ settings-smaller = Smaller
 settings-line-weight = Line weight
 settings-line-weight-desc = How bold the lyrics are, in place of the theme's own.
 settings-theme-default = Theme default
+settings-lyrics-font = Lyrics font
+settings-lyrics-font-desc = For the lyric lines only. Romanization and translation keep the app's font.
+settings-lyrics-font-app = App's font
 settings-weight-light = Light
 settings-weight-regular = Regular
 settings-weight-medium = Medium
@@ -231,6 +261,7 @@ settings-earlier = Earlier
 
 ## Lyrics sources
 
+settings-netease-source-desc = Finds the song on NetEase Cloud Music by its title, artist and length. Strong on Chinese songs, and often has a Chinese translation and romanization.
 settings-lyrics-sources = Lyrics sources
 settings-lyrics-sources-note = Tried in this order. Switch one off to skip it; the toolbar under the lyrics picks a different one for a single song.
 settings-lower = Lower
@@ -241,16 +272,18 @@ settings-higher = Higher
 settings-mode-desc-windows = Light or dark pages, in any theme. System follows Windows' app mode. Now playing stays dark, over the album art.
 settings-mode-desc = Light or dark pages, in any theme. System follows your system's setting. Now playing stays dark, over the album art.
 settings-mode = Mode
-settings-accent-desc-file = Follows the colours in theme.conf: the accent, the text and, if you like, the background. Save the file and the app follows in a couple of seconds. wallust or pywal can write it too.
-settings-accent-desc-windows = The theme's colour, your Windows accent colour, a colour file, or one you pick.
-settings-accent-desc = The theme's colour, a colour file, or one you pick.
-settings-accent-colour = Accent colour
+settings-accent-desc-file = Follows the colors in theme.conf: the accent, the text and, if you like, the background. Save the file and the app follows in a couple of seconds. wallust or pywal can write it too.
+settings-accent-desc-windows = The theme's color, your Windows accent color, a color file, or one you pick.
+settings-accent-desc = The theme's color, a color file, or one you pick.
+settings-accent-colour = Accent color
 settings-edit-file = Edit file
-settings-custom-accent-colour = Custom accent colour
-settings-accent-coloured-controls = Accent-coloured controls
-settings-accent-coloured-controls-desc = The play button and volume slider in the accent colour, like the progress line.
+settings-custom-accent-colour = Custom accent color
+settings-accent-coloured-controls = Accent-colored controls
+settings-accent-coloured-controls-desc = The play button and volume slider in the accent color, like the progress line.
 settings-always-show-seek-knob = Always show the seek knob
 settings-always-show-seek-knob-desc = The knob on the progress line stays up, not only when you point at it, in themes that have one.
+settings-centered-search-bar = Centered search bar
+settings-centered-search-bar-desc = Put the search box in the middle of the top bar, instead of beside the navigation buttons.
 settings-animated-background = Animated background
 settings-animated-background-desc = The album art slowly drifts behind everything, in themes whose background moves.
 settings-background-speed = Background speed
@@ -265,9 +298,11 @@ settings-animation-speed = Animation speed
 settings-animation-speed-desc = How fast pages, menus and panels move and fade in. Lyrics keep time with the song. 100% is the theme's own.
 settings-smooth-scrolling = Smooth scrolling
 settings-smooth-scrolling-desc = A mouse wheel's notches glide. Off, each one scrolls at once. Touchpads scroll the same either way.
+settings-rubber-band-scrolling = Rubber band scrolling
+settings-rubber-band-scrolling-desc = A page pulls past its top or bottom and springs back. Off, it stops at its ends.
 settings-flat-background = Flat background
-settings-flat-background-desc = One colour behind the pages and Now playing, with no album art and no gradient.
-settings-flat-background-colour = Background colour
+settings-flat-background-desc = One color behind the pages and Now playing, with no album art and no gradient.
+settings-flat-background-colour = Background color
 settings-frosted-glass = Frosted glass
 settings-frosted-glass-desc = Menus and floating bars blur what's behind them, in themes that use it. Off, they're a little more solid.
 settings-classic-title-bar = Classic title bar
@@ -275,7 +310,7 @@ settings-classic-title-bar-desc = The window buttons as they were before 2.0.2: 
 settings-pulse-with-the-music = Pulse with the music
 settings-pulse-with-the-music-desc = The background swells with the beat, in themes whose background moves.
 settings-visualizer = Visualizer
-settings-visualizer-desc = Bars along the bottom of Now playing move with the music, in the accent colour.
+settings-visualizer-desc = Bars along the bottom of Now playing move with the music, in the accent color.
 settings-dim-bright-covers = Dim bright covers
 settings-dim-bright-covers-desc = Darkens the background when the album art is bright, so the lyrics and titles over it stay easy to read. Dark covers are left as they are.
 settings-font = Font
@@ -299,8 +334,12 @@ settings-looking-for-fonts = Looking for fonts…
 settings-pill-mini-player-desc = Experimental. A small pill that shows its controls when you point at it. Double-click it for the full window.
 settings-pill-mini-player-desc-needs-opengl = Experimental. A small pill that shows its controls when you point at it. Needs OpenGL, not Vulkan.
 settings-mini-player = Mini player
+settings-auto-mini-player = Switch to mini player when unfocused
+settings-auto-mini-player-desc = When you switch to another app, the window becomes the mini player. Coming back to Music Room brings back the full window; clicking the mini player keeps it.
 settings-pill-mini-player = Pill mini player
 settings-mini-autohide = Auto-hide controls
+settings-mini-swipe = Swipe to a corner
+settings-mini-swipe-desc = A two-finger touchpad swipe over the mini player sends it to a screen corner, instead of changing the volume.
 settings-mini-autohide-desc = In lyrics mode, the top bar and player controls slide away, leaving only the lyrics. They come back while you point at the mini player.
 settings-mini-pill-extended = Keep the pill extended in lyrics mode
 settings-mini-pill-extended-desc = The mini player stays at its hovered width while lyrics are showing, giving the line more room. Pointing at it still shows the controls.
@@ -308,8 +347,12 @@ settings-mini-cover-bg = Cover art background
 settings-mini-cover-bg-desc = The song's cover art fills the mini player card, dimmed behind the lyrics and controls.
 settings-mini-cover-blur = Cover blur index
 settings-mini-cover-opacity = Cover opacity
+settings-mini-pill-opacity = Pill opacity
+settings-mini-pill-opacity-desc = How solid the pill's background is, and the card's without cover art. The text, cover and buttons stay solid.
 settings-keep-on-top = Keep on top
 settings-keep-on-top-desc = The mini player stays above other windows.
+settings-mini-all-spaces = Show on all desktops
+settings-mini-all-spaces-desc = Turn this off to keep the pinned mini player on one desktop.
 settings-pill-mini-player-restart-desc = The mini player changes style from the next start.
 settings-keep-on-top-wayland = Keep on top on Wayland
 settings-keep-on-top-wayland-desc = Wayland doesn't let apps keep their window above others, so the app opens through XWayland instead. Touchpad scrolling doesn't coast there, and text can look softer with fractional scaling.
@@ -330,9 +373,15 @@ settings-lastfm-allow = Allow Music Room on the Last.fm page that opened in your
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm wasn't allowed in time
 settings-lastfm-desc = Scrobble what you play to your Last.fm profile.
+# When this copy of Music Room was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = Last.fm isn't available in this build of Music Room.
+# A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
+settings-lastfm-signed-out = Last.fm signed you out. Connect it again in Settings to keep scrobbling.
 settings-disconnect = Disconnect
 settings-connect = Connect
 settings-listenbrainz-connected = Sending what you play to { $name }'s profile.
+# When connected to a server other than listenbrainz.org. { $server } is its host name, such as "music.example.com".
+settings-listenbrainz-connected-server = Sending what you play to { $name }'s profile on { $server }.
 settings-listenbrainz-desc = Send what you play to your ListenBrainz profile.
 settings-user-token = User token
 settings-listenbrainz-token-hint = Paste your ListenBrainz user token
@@ -340,6 +389,12 @@ settings-listenbrainz-token-link = Get your token on listenbrainz.org
 # After "ListenBrainz: ", when Connect is pressed.
 settings-listenbrainz-token-missing = paste your user token first
 settings-listenbrainz-token-refused = ListenBrainz didn't accept that token
+settings-listenbrainz-server = Server
+settings-listenbrainz-server-hint = Leave empty for ListenBrainz, or paste another server's API address
+# After "ListenBrainz: ", when the Server field isn't a web address.
+settings-listenbrainz-server-invalid = the server should be a web address, such as https://music.example.com/apis/listenbrainz/1
+# After "ListenBrainz: ", when the Server address answers, but not as a ListenBrainz API.
+settings-listenbrainz-not-a-server = that server address doesn't answer like the ListenBrainz API
 
 ## Language
 
@@ -356,6 +411,15 @@ settings-song-info-language = Song info language
 settings-song-info-language-desc = The language song titles, artist and album names and YouTube Music's shelves come in, where YouTube Music has them in it.
 settings-song-info-country = Song info country
 settings-song-info-country-desc = The country charts and recommendations are for.
+
+## Sharing: what Copy link and Share hand out.
+
+settings-sharing = Sharing
+settings-youtube-links = Copy as YouTube links
+settings-youtube-links-desc = Copied and shared links point at youtube.com instead of music.youtube.com.
+settings-hidden-home = Hidden on Home
+settings-hidden-home-none = Nothing is hidden. To hide a section on Home, use the ⋮ next to its title.
+settings-hidden-home-show = Show
 
 ## Window
 
@@ -381,6 +445,8 @@ settings-tray-no-appindicator = The tray icon needs the AppIndicator library, wh
 settings-song-notifications-desc = When a new song starts while the window is minimized, in the tray or behind other windows, show its title, artist and cover in a notification.
 settings-song-notifications-unavailable = Needs the installed app: Windows only shows notifications from apps in the Start menu.
 settings-song-notifications = Song notifications
+settings-media-controls = Media controls
+settings-media-controls-desc = Shows the song in the system's media controls, such as the overlay Windows shows for the media and volume keys. When off, the keyboard's media keys no longer reach the app.
 settings-close-to-tray-restart-desc = On Wayland the window can only hide in the tray and come back after a restart. Until then × minimizes it.
 settings-title-bar = Title bar
 settings-title-bar-desc = Who draws the window's title bar and buttons. Automatic uses Music Room's where the desktop draws none (GNOME on Wayland).
@@ -391,6 +457,12 @@ settings-draw-with = Draw with { $api }
 settings-renderer-restart-desc = The app draws with the new renderer from the next start.
 settings-disable-rtss = Disable RTSS overlay
 settings-disable-rtss-desc = Ask RivaTuner Statistics Server not to show its FPS and hardware overlay over this window.
+settings-settings-file = Settings file
+settings-settings-file-desc = Save your preferences to a file, or bring them in from one, e.g. on another computer. Your sign-in and account aren't in it, nor this computer's window, audio device and download folder. Importing restarts the app.
+settings-export-settings = Export…
+settings-import-settings = Import…
+settings-export-settings-title = Export settings
+settings-import-settings-title = Import settings
 settings-rtss-restart-desc = The RTSS overlay setting takes effect from the next start.
 
 ## Downloads
@@ -402,8 +474,14 @@ settings-change = Change
 settings-open = Open
 settings-download-liked = Download liked songs
 settings-download-liked-desc = Songs you like are downloaded right away. When this is switched on, and each time the app starts, the liked songs not downloaded yet are too. Signed in only; about 4 MB a song.
+settings-keep-downloaded-playlists = Keep downloaded playlists synced
+settings-keep-downloaded-playlists-desc = Downloading a playlist also turns on Keep downloaded, so songs added to it later are downloaded too. Signed in only.
+settings-kept-cleanup = Delete songs that leave kept playlists
+settings-kept-cleanup-desc = Deletes a song's file when it leaves a playlist kept downloaded, or is unliked with Download liked songs on. Songs you downloaded yourself or another kept playlist has stay, as do songs downloaded before this was on.
 settings-folder-per-list = Put albums and playlists in their own folder
 settings-folder-per-list-desc = Downloading an album or playlist from its page or menu saves its songs in a folder named after it. Songs downloaded already stay where they are.
+settings-folder-per-artist = Put albums in a folder for their artist
+settings-folder-per-artist-desc = With the setting above on, an album's folder goes inside one named after its artist. Albums with no one artist on every song, and playlists, stay in the downloads folder. Albums downloaded already stay where they are.
 settings-file-lyrics = Lyrics in the file
 settings-file-lyrics-desc = Downloaded songs carry the lyrics you see for them, for other music players. Timed lyrics are saved as LRC.
 settings-file-lyrics-synced = Timed
@@ -490,11 +568,16 @@ settings-next-previous-song = Next / previous song
 settings-ctrl = Ctrl
 settings-volume-up-down = Volume up / down
 settings-shortcut-seek = Back / forward 5 seconds in the song
+settings-shortcut-like = Like the song playing, or remove its like
 settings-shortcut-command-palette = Command palette: pages, settings, playlists and actions
+settings-shortcut-open-settings = Open Settings
+settings-shortcut-toggle-window = Show or hide the window
+settings-other-keyboard-shortcuts = Other in-app keyboard shortcuts
 settings-search = Search
 settings-shortcut-find-in-list = Find in a song list
 settings-shift = Shift
 settings-lyrics-and-now-playing = Lyrics and now playing
+settings-shortcut-queue = Show / hide the queue
 settings-shortcut-full-screen = Full screen in now playing: the lyrics, or a video
 settings-shortcut-video-fill = A full screen video: fill the screen, or fit it
 settings-mini-player-on-off = Mini player on / off
@@ -507,6 +590,8 @@ settings-f5-ctrl-r = F5 / Ctrl + R
 settings-zoom-in-out = Zoom in / out
 settings-shortcut-zoom-reset = Zoom back to 100%
 settings-shortcut-leave = Leave full screen, now playing or selecting
+settings-shortcut-undo = Undo what the last message offers to undo
+settings-shortcut-quit = Quit, even with Close to tray on
 settings-esc = Esc
 
 ## Updates
@@ -536,9 +621,10 @@ settings-download = Download
 settings-check-now = Check now
 settings-another-copy = Another copy
 settings-another-copy-desc = Music Room is also installed from { $kind }. To remove that copy, run { $cmd }
-# { $kind } above, for the copy from the .deb or from the Arch package (install.sh stays as it is).
+# { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = the .deb
 settings-another-copy-arch = the Arch package
+settings-another-copy-rpm = the .rpm
 settings-whats-new = What's new
 settings-whats-new-in = What's new in { $version }
 
@@ -550,7 +636,7 @@ settings-copy-version-tip = Double-click to copy the version
 settings-version-copied = Version copied
 settings-log-files = Log files
 settings-log-files-desc = This run's Music Room.log and the last run's Music Room.prev.log, to attach to a bug report.
-settings-about-lyrics-sources = Better Lyrics API: Musixmatch, LRCLIB, QQ, KuGou and Better Lyrics TTML
+settings-about-lyrics-sources = Better Lyrics API: LRCLIB, QQ, KuGou and Better Lyrics TTML
 settings-about-themes-credit = Adapted from the Better Lyrics theme store; each card credits its creators
 settings-background = Background
 settings-about-background-credit = A port of Kawarp, MIT © Better Lyrics

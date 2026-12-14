@@ -19,3 +19,7 @@ extra-shortcuts-blocked = The system wouldn't let Music Room set up shortcuts.
 extra-unavailable-here = Not available here
 extra-shortcut-app-conflict = Another app may be using this
 extra-reset = Reset
+extra-shortcut-clear = Clear
+extra-shortcuts-on = Use system-wide shortcuts
+extra-shortcuts-focused = Only while this window is in front
+extra-shortcuts-focused-desc = When another app is in front, it gets these keys instead. Show or hide the window still works.

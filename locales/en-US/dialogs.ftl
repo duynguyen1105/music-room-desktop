@@ -32,6 +32,8 @@ dialog-invite-instructions = Send the link to the people you want to add. They j
 dialog-invites-off = New collaborators can't join. Turn on Allow new collaborators for an invite link.
 dialog-collaborators = Collaborators
 dialog-no-collaborators = No one has joined yet.
+dialog-no-credits = YouTube Music has no credits for this one. Only songs have them, not videos.
+dialog-credits-failed = Couldn't load the credits.
 dialog-delete-playlist-body = “{ $title }” will be removed from your YouTube Music library. This can't be undone.
 dialog-delete-upload-body = “{ $title }” is deleted from your YouTube Music uploads. This can't be undone.
 dialog-download-count = Download ({ $count })
@@ -53,3 +55,33 @@ dialog-add-duplicates-body =
     }
 dialog-add-anyway = Add anyway
 dialog-skip-duplicates = Skip duplicates
+dialog-lyrics-title = Search lyrics
+dialog-lyrics-field-title = Title
+dialog-lyrics-hint-title = Song title
+dialog-lyrics-field-artist = Artist
+dialog-lyrics-hint-artist = Artist name
+dialog-lyrics-field-album = Album
+dialog-lyrics-hint-album = Optional
+dialog-lyrics-field-duration = Duration
+dialog-lyrics-hint-duration = e.g. 3:45
+dialog-lyrics-search = Search
+dialog-lyrics-import = Import file…
+dialog-lyrics-searching = Searching…
+dialog-lyrics-no-results = No lyrics found. Try adjusting the title or artist, or import a file.
+dialog-lyrics-import-empty = That file doesn't contain any usable lyrics.
+dialog-lyrics-import-failed = Couldn't read file: { $error }
+dialog-lyrics-import-too-large = That file is too large for lyrics (over { $limit } MB).
+dialog-lyrics-import-not-utf8 = That file isn't UTF-8 or UTF-16 text, so it can't be read as lyrics.
+dialog-lyrics-search-failed = Couldn't reach the lyrics services. Check your connection and try again.
+dialog-lyrics-file-filter = Lyrics
+lyrics-source-local-file = Local file
+dialog-lyrics-lines =
+    { $count ->
+        [one] { $count } line
+       *[other] { $count } lines
+    }
+
+dialog-export-playlist = Export playlist
+dialog-export-csv = Save as CSV…
+dialog-export-json = Save as JSON…
+dialog-export-extension = Use the .{ $extension } file extension for this format.

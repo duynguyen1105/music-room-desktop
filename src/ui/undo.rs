@@ -4,6 +4,8 @@
 //! the toast goes, the next one comes or the app closes: until then it's all here, and
 //! Undo just puts it back as it was.
 
+use std::collections::HashMap;
+
 use crate::backend::{Req, UnlikeVersions};
 use crate::model::{Card, Target, Track};
 
@@ -32,8 +34,19 @@ impl Undo {
     }
 }
 
+/// What an unlike's Undo likes again: the songs of `ids` liked before it, and the
+/// versions standing in for them that it takes away with them.
+fn liked_before<'a>(ids: impl IntoIterator<Item = &'a str>, stand_ins: Option<&HashMap<String, String>>, is_liked: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut liked = Vec::new();
+    for id in ids.into_iter().filter(|id| is_liked(id)) {
+        liked.push(id.to_owned());
+        liked.extend(stand_ins.and_then(|s| s.get(id)).cloned());
+    }
+    liked
+}
+
 /// Rows taken out, as YouTube Music is told of them.
-fn items(rows: &[Taken]) -> Vec<(String, String)> {
+pub(super) fn items(rows: &[Taken]) -> Vec<(String, String)> {
     rows.iter().map(|t| (t.track.id.clone(), t.set_id.clone().unwrap_or_default())).collect()
 }
 
@@ -49,6 +62,9 @@ impl App {
         let undo = self.undo.take()?;
         if let Undo::Unlike { targets, .. } = &undo {
             self.confirm_unliked(targets);
+        }
+        if let Undo::Delete { id, .. } = &undo {
+            self.made_playlists.retain(|(c, _)| !matches!(&c.target, Target::Playlist(p) if p == id));
         }
         undo.into_req()
     }
@@ -92,9 +108,14 @@ impl App {
             self.backend.request(send);
             return;
         }
-        let liked = tracks.iter().filter(|t| self.liked.contains(&t.id)).map(|t| t.id.clone()).collect();
+        let stand_ins = match &send {
+            Req::LikeMany { versions, .. } => Some(&versions.stand_ins),
+            _ => None,
+        };
+        let liked = liked_before(tracks.iter().map(|t| t.id.as_str()), stand_ins, |id| self.ratings.is_liked(id, &self.liked));
         let was = self.lists.unliking(&tracks);
         self.set_liked(&tracks, false);
+        self.confirm_unliked(&targets);
         let msg = match send {
             Req::LikeMany { .. } => tr!("likes-removed", count = tracks.len()),
             _ => crate::tr!("status-removed-liked").to_owned(),
@@ -127,7 +148,7 @@ impl App {
         if !self.pending_unlikes().iter().any(|id| rated(id)) {
             return;
         }
-        let Some(Undo::Unlike { targets, .. }) = self.undo.take() else { return };
+        let Some(Undo::Unlike { targets, send, .. }) = self.undo.take() else { return };
         // Its toast's Undo has nothing left to take back.
         self.toast = None;
         let (keep, rest): (Vec<_>, Vec<_>) = targets.into_iter().partition(|id| rated(id));
@@ -135,7 +156,13 @@ impl App {
             return;
         }
         self.confirm_unliked(&rest);
-        let versions = UnlikeVersions { keep: keep.into_iter().collect(), ..Default::default() };
+        // What it was leaving alone stays so, and the rest's music videos still go with them.
+        let mut versions = match *send {
+            Req::LikeMany { versions, .. } => versions,
+            _ => UnlikeVersions::default(),
+        };
+        versions.stand_ins.retain(|id, _| rest.contains(id));
+        versions.keep.extend(keep);
         self.backend.request(Req::LikeMany { video_ids: rest, like: false, versions });
     }
 
@@ -171,6 +198,11 @@ impl App {
         }
     }
 
+    /// Whether the Undo standing is for song `video_id` taken out of playlist `id`.
+    pub(super) fn removal_pending(&self, id: &str, video_id: &str) -> bool {
+        matches!(&self.undo, Some(Undo::Removal { id: p, rows }) if p == id && rows.iter().any(|r| r.track.id == video_id))
+    }
+
     /// Settled before playlist `id` changes order: rows put back go by the rows near them.
     pub(super) fn settle_removal(&mut self, id: &str) {
         if matches!(&self.undo, Some(Undo::Removal { id: p, .. }) if p == id) {
@@ -180,7 +212,15 @@ impl App {
 
     /// Playlist `id` waits to be deleted: a library load still listing it leaves it out.
     pub(super) fn deleting_soon(&self, id: &str) -> bool {
-        matches!(&self.undo, Some(Undo::Delete { id: d, .. }) if d == id)
+        self.deleting() == Some(id)
+    }
+
+    /// The playlist waiting to be deleted, if one is.
+    pub(super) fn deleting(&self) -> Option<&str> {
+        match &self.undo {
+            Some(Undo::Delete { id, .. }) => Some(id),
+            _ => None,
+        }
     }
 
     pub(super) fn undo(&mut self) {
@@ -207,12 +247,21 @@ impl App {
             }
             Undo::Unlike { liked, was, .. } => {
                 self.toast = None;
+                for id in &liked {
+                    self.ratings.confirm(id, crate::ytm::SongRating::Like);
+                }
                 self.liked.extend(liked);
                 self.lists.unlike_undone(was);
                 self.after_put_back(LIKED_MUSIC);
             }
             Undo::Removal { id, rows } => {
                 self.toast = None;
+                // Unticked in the Add to playlist dialog, still open: ticked again.
+                if let Some(super::Dialog::PickPlaylist { tracks, ticks, .. }) = &mut self.dialog
+                    && tracks.first().is_some_and(|x| rows.iter().any(|t| t.track.id == x.id))
+                {
+                    ticks.put_back(&id);
+                }
                 self.lists.put_back(&id, rows);
                 self.after_put_back(&id);
             }
@@ -228,7 +277,7 @@ impl App {
     }
 
     /// The playlists the sidebar and Library show: the library's, or last launch's.
-    fn playlist_cards(&mut self) -> Option<&mut Vec<Card>> {
+    pub(super) fn playlist_cards(&mut self) -> Option<&mut Vec<Card>> {
         self.library.as_mut().map(|l| &mut l.playlists).or(self.sidebar_cache.as_mut())
     }
 
@@ -241,3 +290,15 @@ impl App {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn undoing_an_unlike_likes_again_the_versions_it_took_away() {
+        let stand_ins = HashMap::from([("audio".to_owned(), "video".to_owned()), ("other".to_owned(), "its-video".to_owned())]);
+        let liked = |id: &str| id != "other";
+        assert_eq!(liked_before(["audio", "other", "plain"], Some(&stand_ins), liked), ["audio", "video", "plain"]);
+        assert_eq!(liked_before(["audio", "plain"], None, liked), ["audio", "plain"]);
+    }
+}

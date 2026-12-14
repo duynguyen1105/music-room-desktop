@@ -243,6 +243,7 @@ fn list_id(page: &Page) -> Option<String> {
         Page::Library(LibTab::Downloads) => "downloads",
         Page::Library(LibTab::Playlists) => "playlists",
         Page::Library(LibTab::Albums) => "albums",
+        Page::Library(LibTab::Artists) => "artists",
         Page::Library(LibTab::Podcasts) => "podcasts",
         _ => return None,
     };
@@ -270,7 +271,7 @@ fn sort_rows(rows: &mut [usize], tracks: &[Track], sort: Sort) {
 }
 
 /// Lowercase without accents, so "Été" sorts among the e's.
-fn fold(s: &str) -> String {
+pub(super) fn fold(s: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
     use unicode_normalization::char::is_combining_mark;
     s.nfd().filter(|c| !is_combining_mark(*c)).flat_map(char::to_lowercase).collect()
@@ -474,7 +475,7 @@ mod tests {
     }
 
     fn card(title: &str) -> Card {
-        Card { title: title.into(), subtitle: String::new(), thumbs: vec![], target: Target::Playlist(title.into()), round: false, links: vec![] }
+        Card { title: title.into(), subtitle: String::new(), thumbs: vec![], target: Target::Playlist(title.into()), round: false, links: vec![], album: None }
     }
 
     #[test]
@@ -490,5 +491,15 @@ mod tests {
         // A renamed playlist isn't left in its old place.
         cards[1].title = "Aardvark".into();
         assert_eq!(f.cards(&page, &cards), vec![0, 2, 1]);
+    }
+
+    #[test]
+    fn artist_grid_sorts_by_name() {
+        let page = Page::Library(LibTab::Artists);
+        let mut f = ListFind::default();
+        let cards = vec![card("Radiohead"), card("ABBA"), card("Zappa")];
+        f.set_sort(&page, Sort::Title);
+        assert_eq!(f.sort(&page), Sort::Title);
+        assert_eq!(f.cards(&page, &cards), vec![1, 0, 2]);
     }
 }

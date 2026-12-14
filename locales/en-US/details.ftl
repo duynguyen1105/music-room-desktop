@@ -18,12 +18,14 @@ backend-offline = Can't reach YouTube Music. Downloaded songs still play, from L
 backend-offline-in-downloads = Can't reach YouTube Music. Downloaded songs still play.
 backend-offline-proxy = Can't reach YouTube Music through the proxy (Settings › Network › Proxy). Downloaded songs still play.
 backend-unreachable = can't reach YouTube Music
+backend-stream-refused = YouTube refused each stream it had for this song lately; try again later
 backend-proxy-region = YouTube Music isn't available where your proxy connects from. Try another proxy or server (Settings › Network)
 backend-signed-out = YouTube Music signed this session out; sign in again
 # { $status } is an HTTP status code, like 500; { $message } is what YouTube Music said, as it said it.
 backend-http-status = YouTube Music returned HTTP { $status }
 backend-http-status-message = YouTube Music returned HTTP { $status }: { $message }
 backend-session-expired = Your YouTube sign-in expired. Sign in again to get your library back.
+backend-cookie-no-sapisid = these cookies have no SAPISID cookie, so they aren't from a signed-in session; sign in again
 backend-empty-download = “{ $title }” has no songs to download
 backend-rating = Song rating
 backend-channel-switch = Switching channel

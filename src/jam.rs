@@ -59,10 +59,13 @@ pub fn new_code() -> String {
         .collect()
 }
 
-/// `code` cleaned up (case, spaces, dashes) if it's a room code. Deep links take only these.
+/// `code` cleaned up (case, spaces, dashes) if it's a valid room code: the 6 characters
+/// themselves, or Morphe Music's 8-character form of them, `JM` in front (`JMAB-C234`).
+/// Deep links take only these.
 pub fn code_only(code: &str) -> Option<String> {
     let c: String = code.chars().filter(|c| !c.is_whitespace() && *c != '-').collect::<String>().to_ascii_uppercase();
-    (c.len() == CODE_LEN && c.chars().all(|ch| ALPHABET.contains(ch))).then_some(c)
+    let key = if c.len() == CODE_LEN + 2 { c.strip_prefix("JM")? } else { &c };
+    (key.len() == CODE_LEN && key.chars().all(|ch| ALPHABET.contains(ch))).then(|| key.to_owned())
 }
 
 /// `code` cleaned up if it's a room: a code (case, spaces and dashes don't matter), or a web room's
@@ -83,6 +86,20 @@ pub struct Member {
     pub name: String,
 }
 
+/// An added occurrence of a song in the room's queue.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct QueueEntry {
+    pub id: String,
+    pub owner: String,
+    pub by: Option<String>,
+}
+
+impl QueueEntry {
+    pub fn new(owner: String, by: Option<String>) -> Self {
+        Self { id: uuid::Uuid::new_v4().to_string(), owner, by }
+    }
+}
+
 /// The host's queue and playback, as sent to guests.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct RoomState {
@@ -94,6 +111,9 @@ pub struct RoomState {
     /// Which member added which song (video ID → member ID), for the per-guest cap.
     #[serde(default)]
     pub owner: HashMap<String, String>,
+    /// Occurrence metadata aligned with queue rows. The maps are for older clients.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entries: Vec<Option<QueueEntry>>,
     pub vid: String,
     /// Position in ms at `ts`.
     pub pos: u64,
@@ -104,6 +124,34 @@ pub struct RoomState {
     /// The room's repeat (Music Room): "off", "all" or "one".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<String>,
+    /// Set by the host. Missing (older hosts, the room server): the old fixed cap.
+    #[serde(default)]
+    pub guest_waiting: GuestCap,
+}
+
+/// Songs one guest may have waiting in the queue at once. Sent as a number, or `null`
+/// for no limit. Defaults to 5, the cap before hosts could pick one (#775).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct GuestCap(Option<u32>);
+
+impl GuestCap {
+    pub const UNLIMITED: Self = Self(None);
+
+    pub const fn songs(n: u32) -> Self {
+        Self(Some(n))
+    }
+
+    /// The cap, or `None` when there's no limit.
+    pub fn limit(self) -> Option<u32> {
+        self.0
+    }
+}
+
+impl Default for GuestCap {
+    fn default() -> Self {
+        Self::songs(5)
+    }
 }
 
 /// Where playback is, without the queue (the host's periodic heartbeat).
@@ -380,6 +428,12 @@ impl RoomState {
             return None;
         }
         self.queue = self.queue.into_iter().map(peer_track).collect::<Option<_>>()?;
+        if !self.entries.is_empty() {
+            let mut ids = std::collections::HashSet::new();
+            if self.entries.len() != self.queue.len() || !self.entries.iter().flatten().all(|e| !e.id.is_empty() && ids.insert(&e.id)) {
+                return None;
+            }
+        }
         Some(self)
     }
 }
@@ -647,6 +701,7 @@ mod tests {
         for _ in 0..50 {
             let c = new_code();
             assert_eq!(normalize_code(&c).as_deref(), Some(c.as_str()));
+            assert_eq!(normalize_code(&format!("JM{c}")).as_deref(), Some(c.as_str()));
         }
         assert_eq!(normalize_code(" abc-234 ").as_deref(), Some("ABC234"));
         // Anything else that is a web room's name or link is that room.
@@ -656,6 +711,16 @@ mod tests {
         assert_eq!(normalize_code("nhạc"), None);
         assert_eq!(normalize_code(" "), None);
         assert_eq!(normalize_code(&"a".repeat(65)), None);
+        // Morphe Music's form: JM in front, with or without its hyphen, any case.
+        assert_eq!(normalize_code(" jmab-c234 ").as_deref(), Some("ABC234"));
+        assert_eq!(normalize_code("JMABC234").as_deref(), Some("ABC234"));
+        // A plain code may start with JM itself.
+        assert_eq!(normalize_code("JMAB23").as_deref(), Some("JMAB23"));
+        assert_eq!(normalize_code("JMJMAB23").as_deref(), Some("JMAB23"));
+        // Not codes (a room's name instead, for normalize_code).
+        for s in ["XXAB-C234", "JMAB-C23O", "JMABC2345", "ABC23O", "ABC2345"] {
+            assert_eq!(code_only(s), None, "{s}");
+        }
     }
 
     #[test]
@@ -722,5 +787,17 @@ mod tests {
         let at = |t: Tick| t.position_at(two_secs_ago).as_millis() / 100; // tenths of a second
         assert_eq!(at(tick(None)), 120);
         assert_eq!(at(tick(Some(1.5))), 130);
+    }
+
+    #[test]
+    fn a_states_cap_survives_the_relays_stamp() {
+        let cap = |extra: &str| {
+            let m: In = serde_json::from_str(&format!(r#"{{"t":"state","queue":[],"index":0,"by":{{}},"vid":"","pos":0,"playing":false,"ts":5{extra}}}"#)).unwrap();
+            let Some(In::State(s)) = m.checked() else { panic!("not a state") };
+            s.v.guest_waiting
+        };
+        assert_eq!(cap(""), GuestCap::songs(5));
+        assert_eq!(cap(r#","guest_waiting":null"#), GuestCap::UNLIMITED);
+        assert_eq!(cap(r#","guest_waiting":20"#), GuestCap::songs(20));
     }
 }

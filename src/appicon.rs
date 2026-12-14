@@ -55,10 +55,35 @@ impl Variant {
         Some(if img.width() == size { img } else { image::imageops::resize(&img, size, size, image::imageops::FilterType::Lanczos3) })
     }
 
+    /// The window icon at its full size. On macOS the Dock fits the whole canvas into its tile,
+    /// so the artwork is shrunk to match the icons around it.
     pub fn icon_data(&self) -> Option<egui::IconData> {
-        let img = self.rgba(256)?;
+        let img = self.rgba(ICON_CANVAS)?;
+        let img = if cfg!(target_os = "macos") { inset(&img, self.dock_body()) } else { img };
         Some(egui::IconData { width: img.width(), height: img.height(), rgba: img.into_raw() })
     }
+
+    /// Side, in px of the 256 px canvas, of the square the artwork is shrunk to for the Dock.
+    fn dock_body(&self) -> u32 {
+        if self.id == CLASSIC { CLASSIC_BODY } else { DOCK_BODY }
+    }
+}
+
+const ICON_CANVAS: u32 = 256;
+/// Apple's icon grid puts the body at about 80% of the canvas (824 of 1024 px); the other icons
+/// are full-bleed squares, so they shrink to this.
+const DOCK_BODY: u32 = 208;
+/// The classic logo is already padded inside its canvas and wider than tall (about 242 px of 256
+/// wide), so it shrinks by 0.85 to land at the same visible width as the others.
+const CLASSIC_BODY: u32 = 218;
+
+/// `img` shrunk to `body` px square and centered on a transparent canvas of its own size.
+fn inset(img: &image::RgbaImage, body: u32) -> image::RgbaImage {
+    let (w, h) = img.dimensions();
+    let small = image::imageops::resize(img, body, body, image::imageops::FilterType::Lanczos3);
+    let mut canvas = image::RgbaImage::new(w, h);
+    image::imageops::replace(&mut canvas, &small, i64::from((w - body) / 2), i64::from((h - body) / 2));
+    canvas
 }
 
 /// (width, PNG bytes) of each entry. A width byte of 0 means 256.
@@ -140,6 +165,14 @@ mod window {
     }
 }
 
+/// Whether the last look at the shortcuts found one on the all-users desktop that
+/// launches this exe and can't take the chosen icon, for Settings to say so.
+pub fn desktop_shortcut_stuck() -> bool {
+    DESKTOP_STUCK.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+static DESKTOP_STUCK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Point every shortcut to this exe at the chosen icon, in the background. The
 /// installer rewrites its shortcuts on each update, so this also runs at launch.
 pub fn sync_shortcuts(id: &'static str, data_dir: &Path) {
@@ -185,15 +218,21 @@ mod shortcuts {
         let icon = if v.id == super::CLASSIC { exe.clone() } else { super::icon_file(v, data_dir)? };
         // SAFETY: COM on this thread only, for the shell link objects below.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
-        let mut changed = Vec::new();
+        let public_desktop = known_folder(&FOLDERID_PublicDesktop);
+        let (mut changed, mut desktop_stuck) = (Vec::new(), false);
         for lnk in shortcut_files() {
             match update(&lnk, &exe, &icon) {
-                Ok(true) => changed.push(lnk),
-                Ok(false) => {}
+                Ok(Update::Changed) => changed.push(lnk),
+                Ok(Update::None) => {}
                 // All-users shortcuts need admin rights; the rest still change.
+                Ok(Update::Stuck(e)) => {
+                    log::info!("app icon {}: couldn't change {} (an all-users shortcut needs admin rights): {e}", v.id, lnk.display());
+                    desktop_stuck |= public_desktop.as_deref().is_some_and(|d| lnk.starts_with(d));
+                }
                 Err(e) => log::debug!("{}: {e}", lnk.display()),
             }
         }
+        super::DESKTOP_STUCK.store(desktop_stuck, std::sync::atomic::Ordering::Relaxed);
         if let (Some(user), Some(common)) = (known_folder(&FOLDERID_Programs), known_folder(&FOLDERID_CommonPrograms)) {
             per_user_copies(&user, &common, &exe, &icon, &mut changed);
         }
@@ -210,18 +249,23 @@ mod shortcuts {
         Ok(changed.len())
     }
 
+    enum Update {
+        /// Not a shortcut to this exe, or one that shows the icon already.
+        None,
+        Changed,
+        /// A shortcut to this exe that couldn't be written.
+        Stuck(windows::core::Error),
+    }
+
     /// Set `lnk`'s icon if it launches `exe` and doesn't show `icon` yet.
-    fn update(lnk: &Path, exe: &Path, icon: &Path) -> anyhow::Result<bool> {
+    fn update(lnk: &Path, exe: &Path, icon: &Path) -> anyhow::Result<Update> {
         let (link, file) = open(lnk)?;
         if !launches(&link, exe)? || shows(&link, exe, icon)? {
-            return Ok(false);
+            return Ok(Update::None);
         }
         // SAFETY: COM calls on objects this function owns.
-        unsafe {
-            link.SetIconLocation(&HSTRING::from(icon.as_os_str()), 0)?;
-            file.Save(PCWSTR::null(), true)?;
-        }
-        Ok(true)
+        let saved = unsafe { link.SetIconLocation(&HSTRING::from(icon.as_os_str()), 0).and_then(|()| file.Save(PCWSTR::null(), true)) };
+        Ok(saved.map_or_else(Update::Stuck, |()| Update::Changed))
     }
 
     /// Without admin rights an all-users Start menu shortcut can't change, and Windows
@@ -438,7 +482,46 @@ mod shortcuts {
     pub use super::desktop::sync;
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+/// macOS: once the app quits, the Dock shows the icon of its `.app` bundle, so the chosen
+/// icon goes on the bundle as a custom icon (Classic takes it away). An update puts a new
+/// bundle in place without it, so this also runs at launch.
+#[cfg(target_os = "macos")]
+mod shortcuts {
+    use std::path::Path;
+
+    use super::Variant;
+
+    /// Finder's file for a folder's custom icon; the bundle has it while one is set.
+    const CUSTOM_ICON: &str = "Icon\r";
+    /// In the data dir: the icon last put on the bundle, so a launch doesn't set it again.
+    const MARK: &str = "bundle_icon";
+
+    /// How many bundles were changed (0 or 1).
+    pub fn sync(v: &Variant, data_dir: &Path) -> anyhow::Result<usize> {
+        let exe = std::env::current_exe()?;
+        // Not from a bundle: a development build.
+        let Some(bundle) = crate::update::bundle_of(&exe) else { return Ok(0) };
+        let has_custom = bundle.join(CUSTOM_ICON).exists();
+        let mark = data_dir.join(MARK);
+        if v.id == super::CLASSIC {
+            if !has_custom {
+                return Ok(0);
+            }
+            anyhow::ensure!(crate::dock_icon::set_bundle(None, bundle), "macOS kept the custom icon of {}", bundle.display());
+            let _ = std::fs::remove_file(&mark);
+            return Ok(1);
+        }
+        if has_custom && std::fs::read_to_string(&mark).is_ok_and(|m| m == v.id) {
+            return Ok(0);
+        }
+        let icon = v.icon_data().ok_or_else(|| anyhow::anyhow!("no pixels for icon {}", v.id))?;
+        anyhow::ensure!(crate::dock_icon::set_bundle(Some(&icon), bundle), "macOS didn't set the icon of {}", bundle.display());
+        std::fs::write(&mark, v.id)?;
+        Ok(1)
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 mod shortcuts {
     pub fn sync(_: &super::Variant, _: &std::path::Path) -> anyhow::Result<usize> {
         Ok(0)
@@ -448,7 +531,8 @@ mod shortcuts {
 /// Linux: GNOME and KDE show the icon of the app's .desktop file, not the window's
 /// (a Wayland window has none), so the chosen icon goes there (#146): into the user's
 /// own music-room.desktop, install.sh's, or else a copy of the system's (the .deb's, the
-/// Arch package's) that goes again for Classic. Only an entry that launches this exe.
+/// .rpm's, the Arch package's) that goes again for Classic. Only an entry that launches
+/// this exe.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod desktop {
     use std::path::{Path, PathBuf};
@@ -705,5 +789,30 @@ mod tests {
         assert_eq!(w(v.png(50)), 64);
         assert_eq!(w(v.png(300)), 256);
         assert_eq!(get("nonsense").id, CLASSIC);
+    }
+
+    /// Width of the part of `img` that isn't transparent.
+    fn visible_width(img: &image::RgbaImage) -> u32 {
+        let xs = || img.enumerate_pixels().filter(|(_, _, p)| p[3] > 8).map(|(x, _, _)| x);
+        xs().max().unwrap_or(0) + 1 - xs().min().unwrap_or(0)
+    }
+
+    #[test]
+    fn the_dock_inset_keeps_the_size_and_centers_the_art() {
+        let full = image::RgbaImage::from_pixel(256, 256, image::Rgba([200, 30, 30, 255]));
+        let out = inset(&full, DOCK_BODY);
+        assert_eq!(out.dimensions(), (256, 256));
+        for (x, y) in [(0, 0), (255, 0), (0, 255), (255, 255), (10, 128)] {
+            assert_eq!(out.get_pixel(x, y)[3], 0, "({x}, {y})");
+        }
+        assert_eq!(out.get_pixel(128, 128)[3], 255);
+        assert_eq!(visible_width(&out), DOCK_BODY);
+    }
+
+    #[test]
+    fn classic_and_the_others_are_about_as_wide_in_the_dock() {
+        let width = |id| visible_width(&inset(&get(id).rgba(256).unwrap(), get(id).dock_body()));
+        let (classic, official) = (width(CLASSIC), width("official"));
+        assert!(classic.abs_diff(official) <= 8, "classic {classic}, official {official}");
     }
 }
