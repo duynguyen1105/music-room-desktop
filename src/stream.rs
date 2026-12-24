@@ -27,12 +27,10 @@ const WORKERS: usize = 4;
 /// (about half a minute in all): long enough to ride out a dropped connection.
 const RETRIES: u32 = 6;
 /// A response that delivers nothing for this long is dead; a slow one that keeps
-/// delivering is fine, however long the block takes.
-const STALL: Duration = Duration::from_secs(20);
-/// The wait for a response's first byte. A host that answers does within a second; one
-/// that takes the request and stays silent sometimes does so for good, and the song
-/// waited the whole `STALL` (20 s) before the second host got asked.
-const FIRST_BYTE: Duration = Duration::from_secs(5);
+/// delivering is fine, however long the block takes. googlevideo sometimes sends the
+/// start of a range and then nothing for good: at 20 s the song waited that long before
+/// the second host got asked, and data that comes at all comes within a second.
+const STALL: Duration = Duration::from_secs(5);
 /// googlevideo occasionally starts rejecting a URL partway through (HTTP 403);
 /// a freshly resolved URL for the same video resumes the download.
 const MAX_REFRESHES: u32 = 2;
@@ -533,13 +531,13 @@ fn unresponsive(e: &anyhow::Error) -> bool {
     e.is::<Stalled>() || e.downcast_ref::<reqwest::Error>().is_some_and(reqwest::Error::is_connect)
 }
 
-/// Nothing came for this long.
+/// Nothing came for `STALL`, after this many bytes of the response.
 #[derive(Debug)]
-struct Stalled(Duration);
+struct Stalled(usize);
 
 impl std::fmt::Display for Stalled {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(f, "no data for {} s", self.0.as_secs())
+        write!(f, "no data for {} s after {} bytes", STALL.as_secs(), self.0)
     }
 }
 
@@ -724,12 +722,9 @@ async fn fetch(http: &reqwest::Client, url: &str, ua: &str, range: Range) -> any
         req = req.header("Range", format!("bytes={a}-{b}"));
     }
     // Errors leave the URL out: it carries the client's IP address and signatures (logs).
-    // The first byte gets FIRST_BYTE, each later chunk STALL from the one before.
-    let mut wait = FIRST_BYTE;
-    let mut by = tokio::time::Instant::now() + wait;
-    let mut resp = tokio::time::timeout_at(by, req.send())
+    let mut resp = tokio::time::timeout(STALL, req.send())
         .await
-        .map_err(|_| anyhow::Error::new(Stalled(wait)))?
+        .map_err(|_| anyhow::Error::new(Stalled(0)))?
         .and_then(reqwest::Response::error_for_status)
         .map_err(reqwest::Error::without_url)?;
     if matches!(range, Range::Header(..)) {
@@ -740,9 +735,7 @@ async fn fetch(http: &reqwest::Client, url: &str, ua: &str, range: Range) -> any
         Range::Whole => None,
     };
     let mut buf = bytes::BytesMut::with_capacity(expect.or(resp.content_length()).unwrap_or(0) as usize);
-    while let Some(chunk) = tokio::time::timeout_at(by, resp.chunk()).await.map_err(|_| anyhow::Error::new(Stalled(wait)))?.map_err(reqwest::Error::without_url)? {
-        wait = STALL;
-        by = tokio::time::Instant::now() + wait;
+    while let Some(chunk) = tokio::time::timeout(STALL, resp.chunk()).await.map_err(|_| anyhow::Error::new(Stalled(buf.len())))?.map_err(reqwest::Error::without_url)? {
         buf.extend_from_slice(&chunk);
     }
     if let Some(expect) = expect {
@@ -1207,24 +1200,26 @@ mod tests {
         assert!(shared.is_complete());
     }
 
-    /// A host that takes the request and never answers is left after `FIRST_BYTE`, not
-    /// `STALL`: the song waited 20 s before the second host got asked.
-    #[tokio::test(start_paused = true)]
-    async fn a_silent_host_is_given_up_on_after_first_byte() {
-        let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = silent.local_addr().unwrap().port();
+    /// A host that sends the start of a response and then nothing is left after 5 s:
+    /// at 20 s, the song waited that long before the second host got asked. Real time
+    /// (5 s): paused time runs the stall out before the socket delivers the first byte.
+    #[tokio::test]
+    async fn a_host_that_goes_silent_midway_is_left_after_5_s() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let host = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = host.local_addr().unwrap().port();
         let held = tokio::spawn(async move {
-            let mut kept = Vec::new();
-            while let Ok((socket, _)) = silent.accept().await {
-                kept.push(socket);
-            }
+            let (mut socket, _) = host.accept().await.unwrap();
+            let _ = socket.read(&mut [0; 4096]).await;
+            socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nx").await.unwrap();
+            std::future::pending::<()>().await;
         });
         let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        let start = tokio::time::Instant::now();
+        let start = Instant::now();
         let err = super::fetch(&http, &format!("http://127.0.0.1:{port}/"), "", super::Range::Whole).await.unwrap_err();
         held.abort();
-        assert!(err.is::<super::Stalled>(), "{err:#}");
-        assert!(start.elapsed() <= Duration::from_secs(5), "waited {:?}", start.elapsed());
+        assert_eq!(err.downcast_ref::<super::Stalled>().map(|s| s.0), Some(1), "{err:#}");
+        assert!(start.elapsed() < Duration::from_secs(7), "waited {:?}", start.elapsed());
     }
 
     /// A host that takes the request and sends nothing (a broken cache): after `STALL`,
