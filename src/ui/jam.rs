@@ -83,6 +83,9 @@ pub struct Session {
     chat_input: String,
     /// No beep for others' messages, no voice for an @mention (kept between rooms).
     chat_muted: bool,
+    /// The room page shows the playing song's video beside the chat, as the web page
+    /// does, unless hidden here (for this listener only, kept between runs).
+    pub video_hidden: bool,
     /// Others' messages since the room's page was last on screen (the sidebar shows them).
     pub unread: usize,
     /// The new name being typed, while changing it.
@@ -191,8 +194,8 @@ fn fresh(app: &mut App, created: bool) {
     let name = std::mem::take(&mut app.jam.name);
     let uid = std::mem::take(&mut app.jam.uid);
     let recent = std::mem::take(&mut app.jam.recent);
-    let chat_muted = app.jam.chat_muted;
-    app.jam = Session { created, code_input, name, uid, recent, queue: true, edit: true, load_ms: 800, chat_muted, ..Default::default() };
+    let (chat_muted, video_hidden) = (app.jam.chat_muted, app.jam.video_hidden);
+    app.jam = Session { created, code_input, name, uid, recent, queue: true, edit: true, load_ms: 800, chat_muted, video_hidden, ..Default::default() };
 }
 
 /// Put `code` first in the recent rooms, once, keeping the latest few.
@@ -1071,7 +1074,8 @@ pub(super) fn queue_locked(app: &mut App) {
 
 pub fn page(app: &mut App, ui: &mut Ui) {
     let avail = ui.available_width();
-    let w = avail.min(if app.jam.active() { 880.0 } else { 720.0 });
+    // With the video beside the chat, as wide as the web page lets them be.
+    let w = avail.min(if shows_video(app) { 1280.0 } else if app.jam.active() { 880.0 } else { 720.0 });
     ui.horizontal(|ui| {
         ui.add_space(((avail - w) / 2.0).max(0.0));
         ui.vertical(|ui| {
@@ -1198,7 +1202,7 @@ fn room(app: &mut App, ui: &mut Ui) {
     ui.add_space(4.0);
     ui.allocate_ui_with_layout(vec2(ui.available_width(), 60.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.vertical(|ui| {
-            ui.set_max_width((ui.available_width() - 380.0).max(140.0));
+            ui.set_max_width((ui.available_width() - 520.0).max(140.0));
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add(egui::Label::new(RichText::new(&code).font(theme::bold(28.0)).color(theme::text())).truncate());
             if !app.jam.welcomed || app.jam.reconnecting {
@@ -1219,10 +1223,52 @@ fn room(app: &mut App, ui: &mut Ui) {
             }
             ui.add_space(8.0);
             people(app, ui);
+            ui.add_space(8.0);
+            if pill(ui, if app.jam.video_hidden { crate::tr!("room-video-show") } else { crate::tr!("room-video-hide") }, Some(icon::PICTURE_IN_PICTURE), false).clicked() {
+                app.jam.video_hidden = !app.jam.video_hidden;
+            }
         });
     });
     ui.add_space(12.0);
-    chat(app, ui, &code);
+    let Some(track) = shows_video(app).then(|| app.current().cloned()).flatten() else {
+        chat(app, ui, &code);
+        return;
+    };
+    let bottom = ui.clip_rect().bottom() - app.page_insets[1] - 24.0;
+    let area = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), (bottom - ui.cursor().top()).max(320.0)));
+    ui.allocate_rect(area, Sense::hover());
+    // Beside the chat when both fit, as on the web page; above it otherwise.
+    let (video, rest) = if area.width() >= 900.0 {
+        let w = (area.width() * 0.45).min(640.0);
+        (Rect::from_min_size(area.min, vec2(w, w * 9.0 / 16.0)), Rect::from_min_max(pos2(area.left() + w + 16.0, area.top()), area.max))
+    } else {
+        let h = (area.height() * 0.4).min(area.width() * 9.0 / 16.0);
+        (Rect::from_min_size(area.min, vec2(area.width(), h)), Rect::from_min_max(pos2(area.left(), area.top() + h + 12.0), area.max))
+    };
+    room_video(app, ui, video, &track);
+    let mut column = ui.new_child(egui::UiBuilder::new().id_salt("room-chat-column").max_rect(rest).layout(egui::Layout::top_down(egui::Align::Min)));
+    chat(app, &mut column, &code);
+}
+
+/// The room page is on screen with the playing song's video: its decoder stays running.
+pub(super) fn shows_video(app: &App) -> bool {
+    app.page == super::Page::Jam && app.jam.active() && !app.jam.video_hidden && app.current().is_some()
+}
+
+/// The playing song's video in `rect`, in time with the audio, or its picture while it
+/// loads or when YouTube has none to show.
+fn room_video(app: &mut App, ui: &mut Ui, rect: Rect, track: &crate::model::Track) {
+    let frame = super::nowplaying::video_frame(app, ui.ctx(), track);
+    let (w, h) = frame.as_ref().map_or((16.0, 9.0), |t| (t.size()[0] as f32, t.size()[1] as f32));
+    let scale = (rect.width() / w.max(1.0)).min(rect.height() / h.max(1.0));
+    let picture = Rect::from_center_size(rect.center(), vec2(w * scale, h * scale));
+    match &frame {
+        Some(tex) => {
+            egui::Image::from_texture((tex.id(), picture.size())).corner_radius(egui::CornerRadius::same(12)).paint_at(ui, picture);
+        }
+        None => super::nowplaying::video_placeholder(ui, picture, track, 12.0),
+    }
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
 }
 
 /// Who's listening, like the web page's people button: a click on someone @mentions them,

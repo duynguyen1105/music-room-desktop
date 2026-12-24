@@ -76,3 +76,5 @@ room-reacted = { $names } đã thả cảm xúc
 room-owner = Chủ phòng
 room-allow-edit = Mọi người được sắp xếp và xoá bài
 room-queue-locked = Hiện chỉ { $owner } (chủ phòng) được sắp xếp hoặc xoá bài
+room-video-show = Hiện video
+room-video-hide = Ẩn video

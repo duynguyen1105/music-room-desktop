@@ -1726,6 +1726,7 @@ impl App {
             _ => {}
         }
         app.jam.name = get("jam_name").unwrap_or_default();
+        app.jam.video_hidden = get("jam_video_hidden").is_some_and(|v| v == "1");
         app.jam.uid = get("jam_uid").filter(|u| !u.is_empty()).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         app.jam.recent = get("jam_recent").map(|s| s.lines().filter(|l| !l.is_empty()).map(str::to_owned).collect()).unwrap_or_default();
         // Last launch's name, picture and playlists, so they show at once; the account
@@ -2953,6 +2954,11 @@ impl eframe::App for App {
         if np > 0.001 {
             theme::set_mode(&ctx, false);
             nowplaying::overlay(self, &ctx, now);
+        } else if jam::shows_video(self) {
+            // The room page shows the video: its decoder stays, the cover's loop goes.
+            if self.cover_clip.is_some() {
+                self.drop_cover_clip(now);
+            }
         } else if self.cover_clip.is_some() || self.video.is_some() {
             // Now playing's closed, and its own cleanup only runs while it's drawn.
             self.drop_cover_clip(now);
@@ -3119,6 +3125,7 @@ impl App {
         storage.set_string("smart_shuffle", b(self.smart_shuffle));
         storage.set_string("shuffle_unplayed_albums", b(self.shuffle_unplayed_albums));
         storage.set_string("jam_name", self.jam.name.clone());
+        storage.set_string("jam_video_hidden", b(self.jam.video_hidden));
         storage.set_string("jam_uid", self.jam.uid.clone());
         storage.set_string("jam_recent", self.jam.recent.join("\n"));
         let cache = self.logged_in.then(|| AccountCache {

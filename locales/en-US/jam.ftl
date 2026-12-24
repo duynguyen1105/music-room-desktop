@@ -76,3 +76,5 @@ room-reacted = { $names } reacted
 room-owner = Owner
 room-allow-edit = Everyone can reorder & remove songs
 room-queue-locked = Only { $owner }, the room's owner, can reorder or remove songs right now
+room-video-show = Show video
+room-video-hide = Hide video
