@@ -484,7 +484,9 @@ impl UrlSlot {
         }
         // All of them or none: segments on two hosts would be two streams to keep track of.
         let Some(next) = urls.iter().map(|u| second_host(u)).collect::<Option<Vec<String>>>() else { return false };
-        log::warn!("stream host unreachable or not answering, trying the other one YouTube named");
+        // Host names only (Google's servers, which tell which cluster misbehaves); the
+        // URLs carry the client's address and signatures.
+        log::warn!("stream host {tried_host} unreachable or not answering, trying {}", next.first().and_then(|u| host_of(u)).unwrap_or_default());
         urls.clone_from_slice(&next);
         true
     }
